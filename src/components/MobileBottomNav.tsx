@@ -54,6 +54,7 @@ export function MobileBottomNav({ inFlow = false }: MobileBottomNavProps) {
         ...(inFlow
           ? { flexShrink: 0 }
           : { top: "auto", bottom: 0, left: 0, right: 0 }),
+        borderBottom: "none",
         zIndex: theme.zIndex.drawer,
         pb: CT_SAFE_BOTTOM,
         boxSizing: "border-box",

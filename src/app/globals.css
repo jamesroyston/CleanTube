@@ -15,10 +15,34 @@ html {
   --ct-safe-right: env(safe-area-inset-right, 0px);
   --ct-safe-bottom: env(safe-area-inset-bottom, 0px);
   --ct-safe-left: env(safe-area-inset-left, 0px);
+  --ct-app-shell-height: 100dvh;
+}
+
+/**
+ * iOS standalone PWAs with `viewport-fit=cover` and `black-translucent` report
+ * `100dvh`, `100svh`, and the initial containing block (`height: 100%`) short
+ * by the top status-bar inset (~59px), leaving a dead gap below the bottom app
+ * bar (WebKit bug 301108 / 254868). An installed shell has no collapsing URL
+ * bar, so `100lvh` is the true full screen height. Scoped to iOS WebKit so
+ * Android PWAs keep `100dvh` (resizing with `interactive-widget=resizes-content`).
+ */
+@supports (-webkit-touch-callout: none) and (height: 100lvh) {
+  html[data-app-shell="1"],
+  html[data-app-shell-scroll="1"] {
+    --ct-app-shell-height: 100lvh;
+  }
+
+  @media (display-mode: standalone),
+    (display-mode: fullscreen),
+    (display-mode: minimal-ui) {
+    html {
+      --ct-app-shell-height: 100lvh;
+    }
+  }
 }
 
 body {
-  min-height: 100dvh;
+  min-height: var(--ct-app-shell-height);
 }
 
 /**
@@ -38,11 +62,14 @@ html[data-mobile-experience="1"] body {
  * A scrolling document is what lets iOS WebKit leave `position: fixed` and
  * `position: sticky` chrome behind (webkit.org/b/301172) — that is how the
  * bottom app bar ended up riding up over the middle of the feed.
+ *
+ * Uses `--ct-app-shell-height` (100lvh on iOS standalone, 100dvh elsewhere)
+ * instead of `100%`, because `height: 100%` clips to the shortened ICB on iOS.
  */
 html[data-app-shell-scroll="1"],
 html[data-app-shell-scroll="1"] body {
-  height: 100%;
-  min-height: 0;
+  height: var(--ct-app-shell-height);
+  min-height: var(--ct-app-shell-height);
   overflow: hidden;
   overscroll-behavior: none;
 }

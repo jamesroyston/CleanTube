@@ -36,7 +36,11 @@ export function AuthMobileLayout({ children }: { children: React.ReactNode }) {
         flexDirection: "column",
         boxSizing: "border-box",
         ...(appShellViewport
-          ? { height: "100dvh", minHeight: 0, overflow: "hidden" }
+          ? {
+              height: "var(--ct-app-shell-height, 100dvh)",
+              minHeight: 0,
+              overflow: "hidden",
+            }
           : { minHeight: ["100vh", "-webkit-fill-available", "100dvh"] }),
       }}
     >
