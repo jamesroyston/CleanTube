@@ -282,7 +282,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         flexDirection: "column",
         ...(innerScroll
           ? {
-              height: "100dvh",
+              height: appShellViewport
+                ? "var(--ct-app-shell-height, 100dvh)"
+                : "100dvh",
               minHeight: 0,
               overflow: "hidden",
             }
