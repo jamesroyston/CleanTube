@@ -1,6 +1,8 @@
 import type { CloudSnapshot } from "@/lib/cloudLibrary/cloudStore";
 import { toVideoSummaries } from "@/lib/serializeVideo";
 import { isShortVideo } from "@/lib/youtubeTypes";
+import { getShortsReelSequence } from "@/lib/youtubeShorts";
+import type { VideoSummary } from "@/components/VideoSummary";
 import { effectiveSavedChannelKind } from "@/types/savedChannel";
 
 import { fetchForYouCandidates, recentHistorySeeds } from "./fetchCandidates";
@@ -257,20 +259,47 @@ function usedVideoIds(sections: ForYouSection[]): Set<string> {
   return used;
 }
 
+function summaryFromReel(video: {
+  id: string;
+  title: string;
+  channelName: string;
+  thumbnailUrl: string;
+}): VideoSummary {
+  return {
+    id: video.id,
+    title: video.title,
+    thumbnailUrl: video.thumbnailUrl,
+    channelName: video.channelName,
+    durationFormatted: "SHORT",
+    live: false,
+    kind: "short",
+  };
+}
+
 function buildShortsSection(
   pool: ForYouCandidate[],
   snapshot: CloudSnapshot,
   rotationKey: string,
   dismissedVideoIds: readonly string[],
+  general: VideoSummary[],
 ): ForYouSection | null {
   const shorts = pool.filter((candidate) => isShortVideo(candidate.video));
-  const videos = rankSection(
+  const fromLibrary = rankSection(
     shorts,
     snapshot,
-    12,
+    6,
     rotationKey,
     dismissedVideoIds,
   );
+  const dismissed = new Set(dismissedVideoIds);
+  const videos: VideoSummary[] = [];
+  const seen = new Set<string>();
+  for (const video of [...general, ...fromLibrary]) {
+    if (!video.id || seen.has(video.id) || dismissed.has(video.id)) continue;
+    seen.add(video.id);
+    videos.push(video);
+    if (videos.length >= 16) break;
+  }
   if (videos.length === 0) return null;
   return {
     id: "shorts",
@@ -278,6 +307,23 @@ function buildShortsSection(
     videos,
     layout: "shorts",
   };
+}
+
+async function generalShortsForFeed(
+  snapshot: CloudSnapshot,
+  pool: ForYouCandidate[],
+): Promise<VideoSummary[]> {
+  const historySeed = recentHistorySeeds(snapshot.watchProgress, 1)[0]?.videoId;
+  const librarySeed = pool.find((candidate) => isShortVideo(candidate.video))
+    ?.video.id;
+  const seed = historySeed || librarySeed;
+  if (!seed) return [];
+  try {
+    const page = await getShortsReelSequence({ videoId: seed });
+    return page.videos.map(summaryFromReel);
+  } catch {
+    return [];
+  }
 }
 
 function buildMoreForYouSection(
@@ -333,6 +379,7 @@ export async function buildForYouFeed(
     rotation,
     mutedSearchQueries,
   );
+  const generalShorts = await generalShortsForFeed(snapshot, pool);
   const longPool = pool.filter((candidate) => !isShortVideo(candidate.video));
 
   const channelSections = buildChannelSections(
@@ -371,6 +418,7 @@ export async function buildForYouFeed(
     snapshot,
     rotation,
     dismissedVideoIds,
+    generalShorts,
   );
   const primary = dedupeSections([
     ...(shortsSection ? [shortsSection] : []),

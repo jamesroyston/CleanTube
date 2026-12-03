@@ -3,9 +3,7 @@
 import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardActionArea from "@mui/material/CardActionArea";
-import Chip from "@mui/material/Chip";
 import Typography from "@mui/material/Typography";
-import { alpha } from "@mui/material/styles";
 import Link from "next/link";
 
 import { ForYouVideoCardMenu } from "@/components/ForYouVideoCardMenu";
@@ -87,35 +85,35 @@ export function ShortsCarouselRow({
                   sizes="168px"
                   style={{ objectFit: "cover" }}
                 />
-                <Chip
-                  label="Short"
-                  size="small"
-                  sx={(theme) => ({
+                <Box
+                  sx={{
                     position: "absolute",
-                    bottom: 8,
-                    right: 8,
-                    fontWeight: 600,
-                    bgcolor: alpha(theme.palette.overlay, 0.82),
-                    color: theme.palette.common.white,
-                    "& .MuiChip-label": { px: 0.75 },
-                  })}
-                />
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    px: 1,
+                    pt: 3,
+                    pb: 1,
+                    background:
+                      "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.78) 70%)",
+                  }}
+                >
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      color: "common.white",
+                      fontWeight: 700,
+                      lineHeight: 1.3,
+                      display: "-webkit-box",
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: "vertical",
+                      overflow: "hidden",
+                    }}
+                  >
+                    {video.title}
+                  </Typography>
+                </Box>
               </Box>
-              <Typography
-                variant="body2"
-                sx={{
-                  px: 1,
-                  py: 1,
-                  fontWeight: 600,
-                  lineHeight: 1.3,
-                  display: "-webkit-box",
-                  WebkitLineClamp: 2,
-                  WebkitBoxOrient: "vertical",
-                  overflow: "hidden",
-                }}
-              >
-                {video.title}
-              </Typography>
             </CardActionArea>
           </Card>
           {forYouMenu && onDismissFromForYou ? (

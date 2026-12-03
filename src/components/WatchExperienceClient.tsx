@@ -1,15 +1,20 @@
 "use client";
 
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Box from "@mui/material/Box";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
+import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { WatchPlayerToolbar } from "@/components/WatchPlayerToolbar";
 import { useShowBottomNav } from "@/hooks/useCompactViewport";
+import { useWatchBackTarget } from "@/hooks/useWatchBackTarget";
+import { shouldReplaceWatchBackNavigation } from "@/lib/appShellNavigation";
+import { stopActiveWatchPlayer } from "@/lib/watchPlayerLifecycle";
 
 import {
   useWatchCommentsVisible,
@@ -36,6 +41,7 @@ import {
 } from "@/lib/youtubePlayer";
 import { MOBILE_LANDSCAPE } from "@/lib/mobileLandscape";
 import {
+  MOBILE_PORTRAIT,
   watchBelowPlayerPadSx,
   watchPageGridSx,
   watchPlayerPlaceholderSx,
@@ -94,6 +100,11 @@ export function WatchExperienceClient({
   commentsFetchOnMount = false,
 }: WatchExperienceClientProps) {
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const watchBack = useWatchBackTarget();
+  const swipeOrigin = useRef<{ x: number; y: number; scrollY: number } | null>(
+    null,
+  );
   const {
     getResumeSeconds,
     getProgressByVideoId,
@@ -317,7 +328,64 @@ export function WatchExperienceClient({
       <Grid container spacing={{ xs: 0, sm: 3 }} sx={watchPageGridSx}>
         <Grid size={{ xs: 12, lg: reserveUpNextColumn ? 8 : 12 }}>
           <Stack spacing={1.5}>
-            <Box data-watch-player-shell sx={watchPlayerShellSx}>
+            <Box
+              data-watch-player-shell
+              sx={watchPlayerShellSx}
+              onTouchStart={(event) => {
+                const touch = event.changedTouches[0];
+                if (!touch) return;
+                swipeOrigin.current = {
+                  x: touch.clientX,
+                  y: touch.clientY,
+                  scrollY: window.scrollY,
+                };
+              }}
+              onTouchEnd={(event) => {
+                const origin = swipeOrigin.current;
+                swipeOrigin.current = null;
+                const touch = event.changedTouches[0];
+                if (!origin || !touch) return;
+                if (
+                  !window.matchMedia(
+                    "(max-width: 599.95px) and (orientation: portrait)",
+                  ).matches
+                ) {
+                  return;
+                }
+                const dy = touch.clientY - origin.y;
+                const dx = touch.clientX - origin.x;
+                if (dy < 72 || Math.abs(dx) > 48) return;
+                if (window.scrollY > origin.scrollY + 4) return;
+                stopActiveWatchPlayer();
+                const href = watchBack?.href ?? "/";
+                if (shouldReplaceWatchBackNavigation()) router.replace(href);
+                else router.push(href);
+              }}
+            >
+              <IconButton
+                aria-label={watchBack?.label ?? "Back"}
+                onClick={() => {
+                  stopActiveWatchPlayer();
+                  const href = watchBack?.href ?? "/";
+                  if (shouldReplaceWatchBackNavigation()) router.replace(href);
+                  else router.push(href);
+                }}
+                sx={{
+                  display: "none",
+                  [MOBILE_PORTRAIT]: {
+                    display: "inline-flex",
+                    position: "absolute",
+                    top: "max(8px, env(safe-area-inset-top))",
+                    left: 8,
+                    zIndex: 5,
+                    color: "common.white",
+                    bgcolor: "rgba(0,0,0,0.45)",
+                    "&:hover": { bgcolor: "rgba(0,0,0,0.65)" },
+                  },
+                }}
+              >
+                <ArrowBackIcon />
+              </IconButton>
               {canMountPlayer ? (
                 <LiteYouTubeEmbed
                   key={videoId}

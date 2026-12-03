@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 
 import type { ChannelPageApiResponse } from "@/app/api/channel/[id]/route";
 import { useWatchBackTarget } from "@/hooks/useWatchBackTarget";
@@ -101,12 +102,18 @@ async function fetchSequence(
 function embedSrc(videoId: string): string {
   const params = new URLSearchParams({
     autoplay: "1",
+    /** Muted so the browser allows autoplay; unmuted once playback starts. */
+    mute: "1",
     playsinline: "1",
     rel: "0",
     modestbranding: "1",
     enablejsapi: "1",
   });
   return `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?${params.toString()}`;
+}
+
+function postToFrame(frame: HTMLIFrameElement, payload: unknown) {
+  frame.contentWindow?.postMessage(JSON.stringify(payload), "*");
 }
 
 export function ShortsPlayer({
@@ -150,10 +157,21 @@ export function ShortsPlayer({
     [channelId, remember, videoId],
   );
 
-  const appendItems = useCallback((incoming: ShortsQueueItem[]) => {
+  const appendItems = useCallback((
+    incoming: ShortsQueueItem[],
+    placement: "end" | "after-active" = "end",
+  ) => {
     const fresh = incoming.filter((item) => item.id && !idsRef.current.has(item.id));
     if (fresh.length === 0) return 0;
-    const next = [...itemsRef.current, ...fresh];
+    const prev = itemsRef.current;
+    const next =
+      placement === "after-active"
+        ? [
+            ...prev.slice(0, Math.min(activeRef.current, prev.length - 1) + 1),
+            ...fresh,
+            ...prev.slice(Math.min(activeRef.current, prev.length - 1) + 1),
+          ]
+        : [...prev, ...fresh];
     remember(next);
     return fresh.length;
   }, [remember]);
@@ -184,11 +202,15 @@ export function ShortsPlayer({
   }, []);
 
   const loadReel = useCallback(
-    async (seedId: string, continuation?: string) => {
+    async (
+      seedId: string,
+      continuation?: string,
+      placement: "end" | "after-active" = "end",
+    ) => {
       const page = await fetchSequence(seedId, continuation);
       if (!page) return false;
       if (page.current) mergeCurrent(page.current);
-      const added = appendItems(page.videos);
+      const added = appendItems(page.videos, placement);
       continuationRef.current = page.continuation;
       if (!page.continuation || (page.videos.length > 0 && added === 0 && !continuation)) {
         exhaustedRef.current = !page.continuation;
@@ -255,6 +277,9 @@ export function ShortsPlayer({
             if (cancelled) return;
             modeRef.current = "foryou";
             replaceQueue(ordered, index >= 0 ? index : 0);
+            if (!cancelled) {
+              await loadReel(videoId, undefined, "after-active");
+            }
             return;
           }
         }
@@ -361,6 +386,9 @@ export function ShortsPlayer({
     return () => window.removeEventListener("keydown", onKey);
   }, [scrollToIndex]);
 
+  const frameRef = useRef<HTMLIFrameElement | null>(null);
+  const unmutedFor = useRef<string | null>(null);
+
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (typeof event.origin !== "string" || !event.origin.includes("youtube.com")) {
@@ -376,13 +404,30 @@ export function ShortsPlayer({
       } else if (event.data && typeof event.data === "object") {
         data = event.data as { event?: string; info?: number };
       }
-      if (data?.event === "onStateChange" && data.info === 0) {
-        scrollToIndex(activeRef.current + 1);
+      const frame = frameRef.current;
+      const current = itemsRef.current[activeRef.current];
+      if (!frame || !current || data?.event !== "onStateChange") return;
+      if (data.info === 1 && unmutedFor.current !== current.id) {
+        unmutedFor.current = current.id;
+        postToFrame(frame, {
+          event: "command",
+          func: "unMute",
+          args: [],
+          id: current.id,
+          channel: "widget",
+        });
+        postToFrame(frame, {
+          event: "command",
+          func: "setVolume",
+          args: [100],
+          id: current.id,
+          channel: "widget",
+        });
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [scrollToIndex]);
+  }, []);
 
   useEffect(() => {
     const previous = document.body.style.overflow;
@@ -392,17 +437,24 @@ export function ShortsPlayer({
     };
   }, []);
 
+  const [portalReady, setPortalReady] = useState(false);
+  useEffect(() => {
+    setPortalReady(true);
+  }, []);
+
   const backHref = back?.href ?? "/";
   const backLabel = back?.label ?? "Back";
   const atStart = active <= 0;
   const atEnd = exhausted && active >= items.length - 1;
 
-  return (
+  if (!portalReady) return null;
+
+  return createPortal(
     <Box
       sx={{
         position: "fixed",
         inset: 0,
-        zIndex: (theme) => theme.zIndex.modal,
+        zIndex: (theme) => theme.zIndex.modal + 2,
         bgcolor: "#000",
         display: "flex",
         justifyContent: "center",
@@ -451,24 +503,29 @@ export function ShortsPlayer({
                   src={embedSrc(item.id)}
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                   allowFullScreen
+                  ref={frameRef}
                   onLoad={(event) => {
                     const frame = event.currentTarget;
-                    const payload = JSON.stringify({
+                    frameRef.current = frame;
+                    postToFrame(frame, {
                       event: "listening",
                       id: item.id,
                       channel: "widget",
                     });
-                    frame.contentWindow?.postMessage(payload, "*");
-                    frame.contentWindow?.postMessage(
-                      JSON.stringify({
-                        event: "command",
-                        func: "addEventListener",
-                        args: ["onStateChange"],
-                        id: item.id,
-                        channel: "widget",
-                      }),
-                      "*",
-                    );
+                    postToFrame(frame, {
+                      event: "command",
+                      func: "addEventListener",
+                      args: ["onStateChange"],
+                      id: item.id,
+                      channel: "widget",
+                    });
+                    postToFrame(frame, {
+                      event: "command",
+                      func: "playVideo",
+                      args: [],
+                      id: item.id,
+                      channel: "widget",
+                    });
                   }}
                   sx={{
                     width: "100%",
@@ -574,6 +631,7 @@ export function ShortsPlayer({
           <KeyboardArrowDownIcon />
         </IconButton>
       </Box>
-    </Box>
+    </Box>,
+    document.body,
   );
 }

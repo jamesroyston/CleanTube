@@ -51,6 +51,7 @@ import {
   isLikelyYouTubeUrl,
 } from "@/lib/youtube";
 import { CT_SAFE_LEFT, CT_SAFE_RIGHT, CT_SAFE_TOP, MOBILE_LANDSCAPE } from "@/lib/mobileLandscape";
+import { MOBILE_PORTRAIT } from "@/lib/watchLayoutSx";
 import { extractStartSecondsFromYoutubeInput } from "@/lib/youtubeTime";
 import { isYoutubeShortsUrl } from "@/lib/youtubeUrl";
 import {
@@ -366,6 +367,10 @@ export const Header = forwardRef<HTMLDivElement, HeaderProps>(
                 },
             /** Landscape phones: nav lives in the right-edge rail instead. */
             showBottomNav ? { [MOBILE_LANDSCAPE]: { display: "none" } } : null,
+            pathname.startsWith("/shorts/") ? { display: "none" } : null,
+            pathname.startsWith("/watch/")
+              ? { [MOBILE_PORTRAIT]: { display: "none" } }
+              : null,
           ]}
         >
           <Toolbar
