@@ -51,6 +51,11 @@ import type { WatchVideoComments, WatchVideoDetails } from "@/lib/youtubeTypes";
 const RESUME_SYNC_WAIT_MS = 4_000;
 /** Late resume only jumps if playback has not really started yet. */
 const LATE_RESUME_MAX_PLAYED_SECONDS = 5;
+/**
+ * `seekTo` snaps to a keyframe and rebuffers. A correction of only a few
+ * seconds shows up as a stutter and a skip, so leave small gaps alone.
+ */
+const LATE_RESUME_MIN_GAP_SECONDS = 8;
 
 type WatchNextApiResponse = {
   videos?: VideoSummary[];
@@ -161,6 +166,7 @@ export function WatchExperienceClient({
     startSeconds: number;
   } | null>(null);
   const playerHasMountedRef = useRef(false);
+  const lateResumeCheckedRef = useRef<string | null>(null);
 
   if (
     playerMountRef.current &&
@@ -168,6 +174,7 @@ export function WatchExperienceClient({
   ) {
     playerMountRef.current = null;
     playerHasMountedRef.current = false;
+    lateResumeCheckedRef.current = null;
   }
 
   if (canResolveResume) {
@@ -215,7 +222,6 @@ export function WatchExperienceClient({
 
   const libraryResumeSeconds =
     !hasUrlStart && canPersistLibrary ? getResumeSeconds(videoId) : undefined;
-  const lateResumeCheckedRef = useRef<string | null>(null);
 
   /** Progress that lands after the player froze its start (sync cap hit) seeks once. */
   useEffect(() => {
@@ -231,18 +237,32 @@ export function WatchExperienceClient({
     ) {
       return;
     }
-    void getAttachedLiteYoutubePlayer(playerShellRef.current, 2_000).then(
-      (player) => {
-        if (!player) return;
-        const current = readPlayerCurrentTime(player) ?? 0;
-        if (current > startedAt + LATE_RESUME_MAX_PLAYED_SECONDS) return;
-        try {
-          player.seekTo(target, true);
-        } catch {
-          /* player not ready */
-        }
-      },
-    );
+    const requestedVideoId = videoId;
+    void (async () => {
+      const player = await getAttachedLiteYoutubePlayer(
+        playerShellRef.current,
+        2_000,
+      );
+      if (!player || lateResumeCheckedRef.current !== requestedVideoId) return;
+      let current = readPlayerCurrentTime(player);
+      // The widget clock stays at 0 until the first info delivery. Seeking on
+      // that read jumps a video that already started at `start`.
+      if (current == null || (startedAt > 5 && current < 1)) {
+        await new Promise((resolve) => window.setTimeout(resolve, 500));
+        if (lateResumeCheckedRef.current !== requestedVideoId) return;
+        current = readPlayerCurrentTime(player);
+      }
+      if (current == null) return;
+      if (lateResumeCheckedRef.current !== requestedVideoId) return;
+      if (startedAt > 5 && current + 2 < startedAt) return;
+      if (current > startedAt + LATE_RESUME_MAX_PLAYED_SECONDS) return;
+      if (target - current < LATE_RESUME_MIN_GAP_SECONDS) return;
+      try {
+        player.seekTo(target, true);
+      } catch {
+        /* player not ready */
+      }
+    })();
   }, [
     playerApiReady,
     canMountPlayer,

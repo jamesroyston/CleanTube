@@ -63,8 +63,9 @@ import {
   clearLocalWatchProgressMirrors,
   readLocalWatchProgressForUser,
   readLocalWatchProgressSyncedAt,
-  upsertLocalWatchProgressForUser,
+  scheduleDeferredLocalWatchProgress,
   writeLocalWatchProgressForUser,
+  writeLocalWatchProgressNow,
   writeLocalWatchProgressSyncedAt,
 } from "@/lib/cloudLibrary/localStore";
 import {
@@ -104,6 +105,12 @@ type WatchProgressInput = {
 
 type WatchProgressUpsertOptions = {
   syncCloud?: boolean;
+  /**
+   * Write the on-device mirror during idle time. Periodic playback sync uses
+   * this so `localStorage` does not block the main thread mid-watch.
+   * Pause, hide, and unmount omit it and write synchronously.
+   */
+  deferDisk?: boolean;
 };
 
 type CloudLibraryContextValue = {
@@ -274,7 +281,7 @@ function mergeWatchProgressLivePatch(
   if (!patch) return base;
   return {
     ...base,
-    lastPositionSeconds: Math.max(base.lastPositionSeconds, patch.lastPositionSeconds),
+    lastPositionSeconds: patch.lastPositionSeconds,
     durationSeconds:
       patch.durationSeconds !== undefined
         ? patch.durationSeconds
@@ -379,11 +386,14 @@ export function CloudLibraryProvider({
   const [localLibraryHydrated, setLocalLibraryHydrated] = useState(() =>
     supabase == null,
   );
-  const [watchProgressLivePatches, setWatchProgressLivePatches] = useState<
-    Map<string, WatchProgressLivePatch>
-  >(() => new Map());
-  const watchProgressLivePatchesRef = useRef(watchProgressLivePatches);
-  watchProgressLivePatchesRef.current = watchProgressLivePatches;
+  /**
+   * In-memory playhead while a video is playing. Kept off React state so a
+   * one-second sample does not re-render the library tree (that work stalls
+   * video decode on iOS and shows up as a stutter or a skipped few seconds).
+   */
+  const watchProgressLiveRef = useRef<Map<string, WatchProgressLivePatch>>(
+    new Map(),
+  );
   const [passkeysSupported, setPasskeysSupported] = useState(false);
   const [libraryCloudSyncState, setLibraryCloudSyncState] =
     useState<LibraryCloudSyncState>(() =>
@@ -408,7 +418,8 @@ export function CloudLibraryProvider({
   }, [savedChannels, watchProgress, watchLaterEntries]);
 
   const clearLibraryState = useCallback(() => {
-    setWatchProgressLivePatches(new Map());
+    watchProgressLiveRef.current.clear();
+    watchProgressRef.current = [];
     setWatchLaterEntries([]);
     setSavedChannels([]);
     setWatchProgress([]);
@@ -483,7 +494,8 @@ export function CloudLibraryProvider({
             });
           }
 
-          setWatchProgressLivePatches(new Map());
+          watchProgressLiveRef.current.clear();
+          watchProgressRef.current = mergedProgress;
           setWatchLaterEntries(remote.watchLater);
           setSavedChannels(remote.savedChannels);
           setWatchProgress(mergedProgress);
@@ -531,7 +543,9 @@ export function CloudLibraryProvider({
     if (watchProgressRef.current.length > 0) return;
     const local = readLocalWatchProgressForUser(userId);
     if (local.length === 0) return;
-    setWatchProgress(sortWatchProgressByRecency(local));
+    const sorted = sortWatchProgressByRecency(local);
+    watchProgressRef.current = sorted;
+    setWatchProgress(sorted);
   }, []);
 
   const applyAuthenticatedState = useCallback(
@@ -1020,119 +1034,82 @@ export function CloudLibraryProvider({
     async (input: WatchProgressInput, options?: WatchProgressUpsertOptions) => {
       if (!supabase || !user || !input.videoId.trim()) return;
       const syncCloud = options?.syncCloud ?? true;
+      const deferDisk = options?.deferDisk === true;
       const memoryOnly = !syncCloud;
       const normalized = normalizeProgressInput(input);
 
-      let snapshotForCloud: WatchProgressEntry | null = null;
+      const prev = watchProgressRef.current;
+      const existingBase = prev.find(
+        (entry) => entry.videoId === normalized.videoId,
+      );
+      const existing = existingBase
+        ? mergeWatchProgressLivePatch(
+            existingBase,
+            watchProgressLiveRef.current.get(normalized.videoId),
+          )
+        : undefined;
 
-      let nextLivePatch: WatchProgressLivePatch | null = null;
-      let removeLivePatch = false;
+      // Trust the caller's sample. A monotonic max ignored rewinds and kept a
+      // single ahead reading, so the next resume seek skipped the video forward.
+      const nextLastPosition = normalized.lastPositionSeconds;
+      const nextCompleted =
+        normalized.completed === true
+          ? true
+          : existing?.completed === true && normalized.completed === false
+            ? false
+            : existing?.completed === true;
+      const nextEverCompleted =
+        nextCompleted === true
+          ? true
+          : existing?.everCompleted === true || existing?.completed === true;
 
-      setWatchProgress((prev) => {
-        const existingBase = prev.find(
-          (entry) => entry.videoId === normalized.videoId,
-        );
-        const existing = existingBase
-          ? mergeWatchProgressLivePatch(
-              existingBase,
-              watchProgressLivePatchesRef.current.get(normalized.videoId),
-            )
-          : undefined;
+      const nextDuration =
+        normalized.durationSeconds !== undefined
+          ? normalized.durationSeconds
+          : existing?.durationSeconds;
 
-        const nextLastPosition = existing
-          ? Math.max(
-              existing.lastPositionSeconds,
-              normalized.lastPositionSeconds,
-            )
-          : normalized.lastPositionSeconds;
-        const nextCompleted =
-          normalized.completed === true
-            ? true
-            : existing?.completed === true && normalized.completed === false
-              ? false
-              : existing?.completed === true;
-        const nextEverCompleted =
-          nextCompleted === true
-            ? true
-            : existing?.everCompleted === true || existing?.completed === true;
-
-        const nextDuration =
-          normalized.durationSeconds !== undefined
-            ? normalized.durationSeconds
-            : existing?.durationSeconds;
-
-        if (memoryOnly && existing) {
-          if (
-            existing.lastPositionSeconds === nextLastPosition &&
-            existing.completed === nextCompleted &&
-            (existing.durationSeconds ?? undefined) ===
-              (nextDuration ?? undefined)
-          ) {
-            snapshotForCloud = null;
-            return prev;
-          }
-          nextLivePatch = {
-            lastPositionSeconds: nextLastPosition,
-            durationSeconds: nextDuration,
-            completed: nextCompleted,
-          };
-          snapshotForCloud = null;
-          return prev;
+      if (memoryOnly && existing) {
+        if (
+          existing.lastPositionSeconds === nextLastPosition &&
+          existing.completed === nextCompleted &&
+          (existing.durationSeconds ?? undefined) === (nextDuration ?? undefined)
+        ) {
+          return;
         }
-
-        removeLivePatch = true;
-
-        let nextEntry: WatchProgressEntry;
-
-        if (existing) {
-          nextEntry = {
-            ...existing,
-            ...normalized,
-            lastPositionSeconds: nextLastPosition,
-            completed: nextCompleted,
-            everCompleted: nextEverCompleted ? true : undefined,
-            durationSeconds: nextDuration,
-          };
-        } else {
-          nextEntry = {
-            ...normalized,
-            lastPositionSeconds: nextLastPosition,
-            completed: nextCompleted,
-            everCompleted: nextEverCompleted ? true : undefined,
-            durationSeconds: nextDuration,
-          };
-        }
-
-        snapshotForCloud = nextEntry;
-        return [
-          nextEntry,
-          ...prev.filter((entry) => entry.videoId !== normalized.videoId),
-        ].sort(
-          (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
-        );
-      });
-
-      if (nextLivePatch) {
-        setWatchProgressLivePatches((patches) => {
-          const next = new Map(patches);
-          next.set(normalized.videoId, nextLivePatch!);
-          return next;
+        watchProgressLiveRef.current.set(normalized.videoId, {
+          lastPositionSeconds: nextLastPosition,
+          durationSeconds: nextDuration,
+          completed: nextCompleted,
         });
-      } else if (removeLivePatch) {
-        setWatchProgressLivePatches((patches) => {
-          if (!patches.has(normalized.videoId)) return patches;
-          const next = new Map(patches);
-          next.delete(normalized.videoId);
-          return next;
-        });
+        return;
       }
 
-      if (snapshotForCloud) {
-        upsertLocalWatchProgressForUser(user.id, snapshotForCloud);
+      watchProgressLiveRef.current.delete(normalized.videoId);
+
+      const nextEntry: WatchProgressEntry = {
+        ...(existing ?? normalized),
+        ...normalized,
+        lastPositionSeconds: nextLastPosition,
+        completed: nextCompleted,
+        everCompleted: nextEverCompleted ? true : undefined,
+        durationSeconds: nextDuration,
+      };
+
+      const nextList = [
+        nextEntry,
+        ...prev.filter((entry) => entry.videoId !== normalized.videoId),
+      ].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+      watchProgressRef.current = nextList;
+      setWatchProgress(nextList);
+
+      if (deferDisk) {
+        scheduleDeferredLocalWatchProgress(user.id, nextEntry);
+      } else {
+        writeLocalWatchProgressNow(user.id, nextEntry);
       }
 
-      if (syncCloud && snapshotForCloud) {
-        void upsertWatchProgressEntries(supabase, user.id, [snapshotForCloud]).catch(
+      if (syncCloud) {
+        void upsertWatchProgressEntries(supabase, user.id, [nextEntry]).catch(
           () => {
             /* keep optimistic state if cloud sync fails */
           },
@@ -1145,13 +1122,9 @@ export function CloudLibraryProvider({
   const removeWatchProgressByVideoId = useCallback(
     async (videoId: string) => {
       if (!supabase || !user) return;
-      setWatchProgressLivePatches((patches) => {
-        if (!patches.has(videoId)) return patches;
-        const next = new Map(patches);
-        next.delete(videoId);
-        return next;
-      });
+      watchProgressLiveRef.current.delete(videoId);
       const updated = watchProgress.filter((entry) => entry.videoId !== videoId);
+      watchProgressRef.current = updated;
       setWatchProgress(updated);
       writeLocalWatchProgressForUser(
         user.id,
@@ -1162,6 +1135,7 @@ export function CloudLibraryProvider({
       try {
         await deleteWatchProgressByVideoId(supabase, user.id, videoId);
       } catch {
+        watchProgressRef.current = watchProgress;
         setWatchProgress(watchProgress);
       }
     },
@@ -1170,7 +1144,8 @@ export function CloudLibraryProvider({
 
   const clearWatchProgress = useCallback(async () => {
     if (!supabase || !user) return;
-    setWatchProgressLivePatches(new Map());
+    watchProgressLiveRef.current.clear();
+    watchProgressRef.current = [];
     setWatchProgress([]);
     writeLocalWatchProgressForUser(user.id, []);
     try {
@@ -1186,7 +1161,7 @@ export function CloudLibraryProvider({
       if (!base) return undefined;
       return mergeWatchProgressLivePatch(
         base,
-        watchProgressLivePatchesRef.current.get(videoId),
+        watchProgressLiveRef.current.get(videoId),
       );
     },
     [watchProgressByVideoId],

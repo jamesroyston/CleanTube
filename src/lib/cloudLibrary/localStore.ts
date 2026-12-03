@@ -241,6 +241,67 @@ export function upsertLocalWatchProgressForUser(
   writeLocalWatchProgressForUser(userId, [entry, ...rest]);
 }
 
+type DeferredProgressWrite = {
+  userId: string;
+  entry: WatchProgressEntry;
+  generation: number;
+};
+
+const deferredProgressWrites = new Map<string, DeferredProgressWrite>();
+const deferredProgressGeneration = new Map<string, number>();
+let deferredProgressGenerationCounter = 0;
+let deferredProgressFlushId: number | null = null;
+
+function deferredProgressKey(userId: string, videoId: string): string {
+  return `${userId}:${videoId}`;
+}
+
+function flushDeferredLocalWatchProgress() {
+  deferredProgressFlushId = null;
+  const batch = [...deferredProgressWrites.values()];
+  deferredProgressWrites.clear();
+  for (const item of batch) {
+    const key = deferredProgressKey(item.userId, item.entry.videoId);
+    if (deferredProgressGeneration.get(key) !== item.generation) continue;
+    upsertLocalWatchProgressForUser(item.userId, item.entry);
+  }
+}
+
+/**
+ * Persist a progress row without blocking playback. A later synchronous write
+ * for the same video wins; the deferred snapshot is dropped.
+ */
+export function scheduleDeferredLocalWatchProgress(
+  userId: string,
+  entry: WatchProgressEntry,
+) {
+  if (typeof window === "undefined") return;
+  const key = deferredProgressKey(userId, entry.videoId);
+  const generation = ++deferredProgressGenerationCounter;
+  deferredProgressGeneration.set(key, generation);
+  deferredProgressWrites.set(key, { userId, entry, generation });
+  if (deferredProgressFlushId != null) return;
+  if (typeof window.requestIdleCallback === "function") {
+    deferredProgressFlushId = window.requestIdleCallback(
+      flushDeferredLocalWatchProgress,
+      { timeout: 2000 },
+    );
+    return;
+  }
+  deferredProgressFlushId = window.setTimeout(flushDeferredLocalWatchProgress, 0);
+}
+
+/** Synchronous mirror write. Cancels a deferred write so it cannot land afterward and roll the row back. */
+export function writeLocalWatchProgressNow(
+  userId: string,
+  entry: WatchProgressEntry,
+) {
+  const key = deferredProgressKey(userId, entry.videoId);
+  deferredProgressGeneration.set(key, ++deferredProgressGenerationCounter);
+  deferredProgressWrites.delete(key);
+  upsertLocalWatchProgressForUser(userId, entry);
+}
+
 export function clearLocalWatchProgressMirrors() {
   if (typeof window === "undefined") return;
   try {
