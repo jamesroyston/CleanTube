@@ -309,21 +309,86 @@ function buildShortsSection(
   };
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(fallback);
+      },
+    );
+  });
+}
+
+async function reelSummaries(videoId: string, limit: number): Promise<VideoSummary[]> {
+  try {
+    const page = await getShortsReelSequence({ videoId });
+    return page.videos.slice(0, limit).map(summaryFromReel);
+  } catch {
+    return [];
+  }
+}
+
+function interleave(groups: VideoSummary[][]): VideoSummary[] {
+  const out: VideoSummary[] = [];
+  const longest = groups.reduce((max, group) => Math.max(max, group.length), 0);
+  for (let index = 0; index < longest; index += 1) {
+    for (const group of groups) {
+      const video = group[index];
+      if (video) out.push(video);
+    }
+  }
+  return out;
+}
+
+/**
+ * Related shorts come from YouTube's reel sequence for recent watches.
+ * One older watch, or one hop past the first related short, supplies a
+ * discovery set that is mixed in rather than replacing the related ones.
+ */
 async function generalShortsForFeed(
   snapshot: CloudSnapshot,
   pool: ForYouCandidate[],
 ): Promise<VideoSummary[]> {
-  const historySeed = recentHistorySeeds(snapshot.watchProgress, 1)[0]?.videoId;
+  const history = recentHistorySeeds(snapshot.watchProgress, 4).map(
+    (entry) => entry.videoId,
+  );
   const librarySeed = pool.find((candidate) => isShortVideo(candidate.video))
     ?.video.id;
-  const seed = historySeed || librarySeed;
-  if (!seed) return [];
-  try {
-    const page = await getShortsReelSequence({ videoId: seed });
-    return page.videos.map(summaryFromReel);
-  } catch {
-    return [];
+  const relatedSeeds = (history.length > 0 ? history.slice(0, 2) : librarySeed ? [librarySeed] : []).filter(
+    Boolean,
+  );
+  if (relatedSeeds.length === 0) return [];
+
+  const relatedGroups = await Promise.all(
+    relatedSeeds.map((seed) => withTimeout(reelSummaries(seed, 5), 8_000, [])),
+  );
+  const hopSeed =
+    history[3] ||
+    relatedGroups[0]?.[relatedGroups[0].length - 1]?.id;
+  const discovery = hopSeed
+    ? await withTimeout(reelSummaries(hopSeed, 5), 8_000, [])
+    : [];
+
+  const mixed: VideoSummary[] = [];
+  const related = interleave(relatedGroups);
+  let relatedIndex = 0;
+  let discoveryIndex = 0;
+  while (
+    mixed.length < 12 &&
+    (relatedIndex < related.length || discoveryIndex < discovery.length)
+  ) {
+    if (relatedIndex < related.length) mixed.push(related[relatedIndex++]!);
+    if (discoveryIndex < discovery.length && mixed.length < 12) {
+      mixed.push(discovery[discoveryIndex++]!);
+    }
   }
+  return mixed;
 }
 
 function buildMoreForYouSection(

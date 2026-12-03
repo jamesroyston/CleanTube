@@ -3,10 +3,10 @@
 import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardActionArea from "@mui/material/CardActionArea";
-import Typography from "@mui/material/Typography";
 import Link from "next/link";
 
 import { ForYouVideoCardMenu } from "@/components/ForYouVideoCardMenu";
+import { ShortsCardCaption } from "@/components/ShortsCardCaption";
 import type { VideoSummary } from "@/components/VideoSummary";
 import { YouTubeThumbnailImage } from "@/components/YouTubeThumbnailImage";
 import { shortsPlayerHref, storeForYouShortsQueue } from "@/lib/shortsQueue";
@@ -85,34 +85,7 @@ export function ShortsCarouselRow({
                   sizes="168px"
                   style={{ objectFit: "cover" }}
                 />
-                <Box
-                  sx={{
-                    position: "absolute",
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    px: 1,
-                    pt: 3,
-                    pb: 1,
-                    background:
-                      "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.78) 70%)",
-                  }}
-                >
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      color: "common.white",
-                      fontWeight: 700,
-                      lineHeight: 1.3,
-                      display: "-webkit-box",
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: "vertical",
-                      overflow: "hidden",
-                    }}
-                  >
-                    {video.title}
-                  </Typography>
-                </Box>
+                <ShortsCardCaption text={video.title} />
               </Box>
             </CardActionArea>
           </Card>

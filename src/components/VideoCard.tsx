@@ -20,6 +20,7 @@ import {
   VideoCardThumbnailWithProgress,
 } from "@/components/VideoCardThumbnailWithProgress";
 import { ForYouVideoCardMenu } from "@/components/ForYouVideoCardMenu";
+import { ShortsCardCaption } from "@/components/ShortsCardCaption";
 import { WatchLaterCardButton } from "@/components/WatchLaterCardButton";
 import { YouTubeThumbnailImage } from "@/components/YouTubeThumbnailImage";
 import { shortsPlayerHref } from "@/lib/shortsQueue";
@@ -119,8 +120,10 @@ export function VideoCard({
                 </VideoCardThumbnailWithProgress>
               )}
             </CardMedia>
+            {short ? <ShortsCardCaption text={video.title} /> : null}
+            {short ? null : (
             <Chip
-              label={short ? "Short" : video.durationFormatted}
+              label={video.durationFormatted}
               size="small"
               color={video.live ? "error" : "default"}
               sx={(theme) => ({
@@ -137,8 +140,10 @@ export function VideoCard({
                 "& .MuiChip-label": { px: 0.75 },
               })}
             />
+            )}
           </Box>
-          <CardContent sx={{ flexGrow: 1, pt: 1.5 }}>
+          <CardContent sx={{ flexGrow: 1, pt: short ? 1 : 1.5 }}>
+            {short ? null : (
             <Typography
               variant="subtitle1"
               component="h2"
@@ -146,6 +151,7 @@ export function VideoCard({
             >
               {video.title}
             </Typography>
+            )}
             <Stack spacing={0.5}>
               <Stack direction="row" spacing={0.5} alignItems="center">
                 <PersonIcon sx={{ fontSize: 16, color: "text.secondary" }} />

@@ -375,7 +375,7 @@ export function WatchExperienceClient({
                   [MOBILE_PORTRAIT]: {
                     display: "inline-flex",
                     position: "absolute",
-                    top: "max(8px, env(safe-area-inset-top))",
+                    top: 8,
                     left: 8,
                     zIndex: 5,
                     color: "common.white",
