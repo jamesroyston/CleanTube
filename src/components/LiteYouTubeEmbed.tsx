@@ -10,11 +10,14 @@ import {
 } from "react";
 
 import { useCloudLibrary } from "@/context/CloudLibraryContext";
-import { isNearlyCompleteWatch } from "@/lib/cloudLibrary/sync";
+import {
+  isNearlyCompleteWatch,
+  shouldAcceptPlaybackSample,
+} from "@/lib/cloudLibrary/sync";
 import { useGlobalYoutubeShortcuts } from "@/hooks/useGlobalYoutubeShortcuts";
 import {
   ensurePlayerVolume100,
-  primeCaptionsModule,
+  suppressDefaultCaptions,
   resyncPlayerSize,
 } from "@/lib/youtubePlayerControls";
 import {
@@ -36,8 +39,20 @@ import "lite-youtube-embed/src/lite-yt-embed.css";
 const PROGRESS_SAMPLE_INTERVAL_MS = 1_000;
 /** Default 15s; see docs/decisions/watch-progress-persistence.md (Hobby may use 30s). */
 const SIGNED_IN_CLOUD_SYNC_INTERVAL_MS = 15_000;
+/**
+ * After BUFFERING, `getCurrentTime()` stays on the pre-seek clock for a
+ * moment. Sampling in that window stores a bad playhead and makes playback
+ * stutter, then skip, when that time is resumed or sought.
+ */
+const POST_BUFFER_SAMPLE_DELAY_MS = 1_500;
 /** Swallow lite-youtube's remount autoplay long enough to re-apply a user pause. */
 const REMOUNT_PAUSE_HOLD_MS = 750;
+/**
+ * YouTube may enable captions when the module loads, slightly after the player
+ * is ready. Keep forcing them off only through that startup, then leave the
+ * CC button and `c` shortcut as the opt-in.
+ */
+const CAPTION_OPT_IN_GRACE_MS = 1_500;
 
 let liteYtLoad: Promise<unknown> | null = null;
 let liteYtModuleReady = false;
@@ -153,11 +168,23 @@ export function LiteYouTubeEmbed({
   const ytPlayerRef = useRef<YT.Player | null>(null);
   const playerApiReadyRef = useRef(false);
   const lastRecordedSecondsRef = useRef(-1);
+  /** Jump that still needs a later agreeing read before it is saved. */
+  const pendingJumpRef = useRef<{ seconds: number; atMs: number } | null>(
+    null,
+  );
+  /** Seek / scrub just finished; the next accepted sample may move backward. */
+  const acceptDiscontinuityRef = useRef(false);
+  /** Ignore playhead reads until this timestamp (ms). */
+  const postBufferUntilRef = useRef(0);
   const playingRef = useRef(false);
   /** User explicitly paused; do not resume on tab return or player remount. */
   const userPausedRef = useRef(false);
   const recordProgressRef = useRef<
-    (opts?: { force?: boolean; syncCloud?: boolean }) => Promise<void>
+    (opts?: {
+      force?: boolean;
+      syncCloud?: boolean;
+      deferDisk?: boolean;
+    }) => Promise<void>
   >(async () => {});
 
   const start = useCommittedStartSeconds(videoId, startSeconds);
@@ -176,6 +203,9 @@ export function LiteYouTubeEmbed({
     playingRef.current = false;
     userPausedRef.current = false;
     lastRecordedSecondsRef.current = -1;
+    pendingJumpRef.current = null;
+    acceptDiscontinuityRef.current = false;
+    postBufferUntilRef.current = 0;
     resumeSecondsRef.current = undefined;
     attachFailRef.current = 0;
     setResumeSeconds(undefined);
@@ -237,9 +267,11 @@ export function LiteYouTubeEmbed({
     async ({
       force = false,
       syncCloud = false,
+      deferDisk = false,
     }: {
       force?: boolean;
       syncCloud?: boolean;
+      deferDisk?: boolean;
     } = {}) => {
       if (!canPersistLibrary) return;
       const root = shellRef.current;
@@ -259,7 +291,8 @@ export function LiteYouTubeEmbed({
 
       const currentTime = readPlayerCurrentTime(player);
       if (currentTime == null) {
-        ytPlayerRef.current = null;
+        // A single failed read is not a dead player. Dropping the ref makes
+        // visibility recovery tear down the iframe and seek on the way back.
         return;
       }
 
@@ -268,6 +301,17 @@ export function LiteYouTubeEmbed({
       if (force && currentSeconds === 0 && lastGood > 0) {
         currentSeconds = lastGood;
       }
+
+      const decision = shouldAcceptPlaybackSample(
+        lastGood,
+        currentSeconds,
+        pendingJumpRef.current,
+        force || acceptDiscontinuityRef.current,
+        Date.now(),
+      );
+      pendingJumpRef.current = decision.pending;
+      if (!decision.accept) return;
+      acceptDiscontinuityRef.current = false;
 
       const durationRaw = readPlayerDuration(player);
       const durationSeconds =
@@ -294,7 +338,7 @@ export function LiteYouTubeEmbed({
           durationSeconds,
           completed,
         },
-        { syncCloud },
+        { syncCloud, deferDisk },
       );
     },
     [canPersistLibrary, channelName, thumbnailUrl, title, upsertWatchProgress, videoId],
@@ -333,15 +377,40 @@ export function LiteYouTubeEmbed({
       holdPause = false;
     }, REMOUNT_PAUSE_HOLD_MS);
 
+    const captionDeadlineRef = { current: 0 };
+    let suppressingCaptions = false;
+    const captionTimers: number[] = [];
+    const onApiChange = () => {
+      if (suppressingCaptions || Date.now() > captionDeadlineRef.current) return;
+      const player = attachedPlayer;
+      if (!isYoutubePlayerAttached(player)) return;
+      suppressingCaptions = true;
+      try {
+        suppressDefaultCaptions(player);
+      } finally {
+        suppressingCaptions = false;
+      }
+    };
+
     const onStateChange = (event: YT.OnStateChangeEvent) => {
       const player = attachedPlayer;
       if (!isYoutubePlayerAttached(player)) return;
       const state = event.data;
-      if (
-        state === YT.PlayerState.PLAYING ||
-        state === YT.PlayerState.BUFFERING
-      ) {
-        if (holdPause && state === YT.PlayerState.PLAYING) {
+      if (state === YT.PlayerState.BUFFERING) {
+        /**
+         * Scrubbing and rebuffering both report BUFFERING. Reading the
+         * playhead in that window, or on the immediate PLAYING edge, lands
+         * while the player is still fetching the new range. That read is
+         * often several seconds off, and acting on it makes playback stutter
+         * or skip.
+         */
+        playingRef.current = false;
+        postBufferUntilRef.current = Date.now() + POST_BUFFER_SAMPLE_DELAY_MS;
+        acceptDiscontinuityRef.current = true;
+        return;
+      }
+      if (state === YT.PlayerState.PLAYING) {
+        if (holdPause) {
           try {
             player.pauseVideo();
           } catch {
@@ -350,15 +419,8 @@ export function LiteYouTubeEmbed({
           playingRef.current = false;
           return;
         }
-        /**
-         * Scrubbing reports BUFFERING. Sampling `getCurrentTime` during that
-         * window posts into the player while it is fetching the new range.
-         */
-        playingRef.current = state === YT.PlayerState.PLAYING;
-        if (state === YT.PlayerState.PLAYING) {
-          userPausedRef.current = false;
-          void recordProgressRef.current();
-        }
+        playingRef.current = true;
+        userPausedRef.current = false;
         return;
       }
       playingRef.current = false;
@@ -413,7 +475,18 @@ export function LiteYouTubeEmbed({
         attachFailRef.current = 0;
         ensurePlayerVolume100(player);
         ensureYoutubeIframeAllowsPiP(player);
-        primeCaptionsModule(player);
+        captionDeadlineRef.current = Date.now() + CAPTION_OPT_IN_GRACE_MS;
+        suppressDefaultCaptions(player);
+        player.addEventListener("onApiChange", onApiChange);
+        for (const delay of [400, 1200]) {
+          captionTimers.push(
+            window.setTimeout(() => {
+              if (cancelled || Date.now() > captionDeadlineRef.current) return;
+              if (!isYoutubePlayerAttached(player)) return;
+              suppressDefaultCaptions(player);
+            }, delay),
+          );
+        }
         if (userPausedRef.current) {
           try {
             player.pauseVideo();
@@ -438,9 +511,11 @@ export function LiteYouTubeEmbed({
     return () => {
       cancelled = true;
       window.clearTimeout(clearHoldPause);
+      for (const timer of captionTimers) window.clearTimeout(timer);
       if (attachedPlayer && isYoutubePlayerAttached(attachedPlayer)) {
         try {
           attachedPlayer.removeEventListener("onStateChange", onStateChange);
+          attachedPlayer.removeEventListener("onApiChange", onApiChange);
         } catch {
           /* ignore */
         }
@@ -551,15 +626,21 @@ export function LiteYouTubeEmbed({
   useEffect(() => {
     if (!ready || !canPersistLibrary) return;
 
+    const sampleIfSettled = (opts?: {
+      syncCloud?: boolean;
+      deferDisk?: boolean;
+    }) => {
+      if (!playingRef.current || !playerApiReadyRef.current) return;
+      if (Date.now() < postBufferUntilRef.current) return;
+      void recordProgressRef.current(opts);
+    };
+
     const sampleInterval = window.setInterval(() => {
-      if (playingRef.current && playerApiReadyRef.current) {
-        void recordProgressRef.current();
-      }
+      sampleIfSettled();
     }, PROGRESS_SAMPLE_INTERVAL_MS);
 
     const persistInterval = window.setInterval(() => {
-      if (!playingRef.current || !playerApiReadyRef.current) return;
-      void recordProgressRef.current({ syncCloud: true });
+      sampleIfSettled({ syncCloud: true, deferDisk: true });
     }, SIGNED_IN_CLOUD_SYNC_INTERVAL_MS);
 
     const flush = () => {

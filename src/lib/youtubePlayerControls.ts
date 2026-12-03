@@ -155,9 +155,21 @@ function loadCaptionModules(p: PlayerExtended): void {
   }
 }
 
-export function primeCaptionsModule(player: YT.Player): void {
+/**
+ * Captions are opt-in. `loadModule` turns them on, so startup must not call it.
+ * Clearing the track also overrides YouTube's account-level "captions on" default
+ * without removing the player's CC button.
+ */
+export function suppressDefaultCaptions(player: YT.Player): void {
   if (!isYoutubePlayerAttached(player)) return;
-  loadCaptionModules(player as PlayerExtended);
+  const p = player as PlayerExtended;
+  for (const moduleName of CAPTION_MODULES) {
+    try {
+      p.setOption?.(moduleName, "track", {});
+    } catch {
+      /* module not ready */
+    }
+  }
 }
 
 export async function toggleCaptions(player: YT.Player): Promise<void> {

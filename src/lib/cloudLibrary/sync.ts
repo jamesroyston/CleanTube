@@ -115,6 +115,55 @@ export function mergeSavedChannels(
   return merged;
 }
 
+/** Steady playback should only move the saved playhead about one sample at a time. */
+const STEADY_FORWARD_SLACK_SEC = 3;
+const STEADY_BACKWARD_SLACK_SEC = 1;
+/** A real seek shows up as two nearby reads, not a single spike. */
+const CONFIRMED_JUMP_SLACK_SEC = 3;
+/** Same-turn double reads (1s sample + 15s flush) must not confirm each other. */
+const CONFIRMED_JUMP_MIN_AGE_MS = 400;
+
+export type PendingPlaybackJump = {
+  seconds: number;
+  atMs: number;
+};
+
+/**
+ * Decide whether a player time read should move saved progress.
+ *
+ * `getCurrentTime()` can briefly report a position several seconds off (stale
+ * value after a seek, or a one-off spike). Taking that read — especially with
+ * a monotonic max — makes the next resume or player rebuild jump the video.
+ * A discontinuity (just left buffering, or a pause/hide flush) is trusted.
+ * Otherwise a jump is stored only after a later read agrees with it.
+ */
+export function shouldAcceptPlaybackSample(
+  lastSeconds: number,
+  reportedSeconds: number,
+  pending: PendingPlaybackJump | null,
+  acceptDiscontinuity: boolean,
+  nowMs: number,
+): { accept: boolean; pending: PendingPlaybackJump | null } {
+  if (acceptDiscontinuity || lastSeconds < 0) {
+    return { accept: true, pending: null };
+  }
+  const delta = reportedSeconds - lastSeconds;
+  if (
+    delta <= STEADY_FORWARD_SLACK_SEC &&
+    delta >= -STEADY_BACKWARD_SLACK_SEC
+  ) {
+    return { accept: true, pending: null };
+  }
+  if (
+    pending != null &&
+    nowMs - pending.atMs >= CONFIRMED_JUMP_MIN_AGE_MS &&
+    Math.abs(reportedSeconds - pending.seconds) <= CONFIRMED_JUMP_SLACK_SEC
+  ) {
+    return { accept: true, pending: null };
+  }
+  return { accept: false, pending: { seconds: reportedSeconds, atMs: nowMs } };
+}
+
 export function deriveResumeSeconds(
   progress: WatchProgressEntry | undefined,
   watchLaterStartSeconds: number | undefined,

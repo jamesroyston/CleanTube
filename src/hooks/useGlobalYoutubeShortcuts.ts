@@ -4,8 +4,6 @@ import type { MutableRefObject, RefObject } from "react";
 import { useEffect } from "react";
 
 import {
-  ensurePlayerVolume100,
-  primeCaptionsModule,
   resolveLiteYoutubePlayer,
   SEEK_STEP_SEC,
   seekRelative,
