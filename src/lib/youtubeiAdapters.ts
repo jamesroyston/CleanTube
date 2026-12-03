@@ -178,6 +178,7 @@ export function lockupViewVideoToVideoLike(v: unknown): VideoLikeForSummary | nu
     durationFormatted,
     uploadedAt,
     live: false,
+    kind: "video",
     thumbnailUrls,
   };
 }
@@ -287,6 +288,7 @@ export function feedVideoToVideoLike(v: unknown): VideoLikeForSummary | null {
     durationFormatted,
     uploadedAt,
     live,
+    kind: durationFormatted === "SHORT" ? "short" : "video",
     thumbnailUrls,
   };
 }
@@ -368,6 +370,32 @@ export function shortsLockupToVideoLike(v: unknown): VideoLikeForSummary | null 
     durationFormatted: "SHORT",
     uploadedAt,
     live: false,
+    kind: "short",
+    thumbnailUrls: thumbnailUrls.length
+      ? thumbnailUrls
+      : [preferredYoutubeThumbnailPath(id)],
+  };
+}
+
+function reelItemToVideoLike(v: unknown): VideoLikeForSummary | null {
+  if (nodeType(v) !== "ReelItem") return null;
+  const id = videoIdFromNode(v);
+  if (!id) return null;
+  const o = v as Record<string, unknown>;
+  const author = o.author;
+  const channelName =
+    (author && typeof author === "object"
+      ? cleanYtText((author as { name?: unknown }).name)
+      : undefined) ?? "Unknown channel";
+  const thumbs = o.thumbnails as Thumbnailish[] | undefined;
+  const thumbnailUrls = collectThumbnailUrls(thumbs);
+  return {
+    id,
+    title: cleanYtText(o.title) || cleanYtText(o.accessibility_text) || "Short",
+    channelName,
+    durationFormatted: "SHORT",
+    live: false,
+    kind: "short",
     thumbnailUrls: thumbnailUrls.length
       ? thumbnailUrls
       : [preferredYoutubeThumbnailPath(id)],
@@ -392,6 +420,8 @@ export function mapSearchFeedNode(node: unknown): VideoLikeForSummary | null {
   try {
     const short = shortsLockupToVideoLike(node);
     if (short) return short;
+    const reel = reelItemToVideoLike(node);
+    if (reel) return reel;
     const lockup = lockupViewVideoToVideoLike(node);
     if (lockup) return lockup;
     if (nodeType(node) === "LockupView") {
@@ -400,10 +430,23 @@ export function mapSearchFeedNode(node: unknown): VideoLikeForSummary | null {
         const id = videoIdFromNode(node);
         if (!id) return null;
         const asVideo = { ...(node as object), content_type: "VIDEO", content_id: id };
-        return lockupViewVideoToVideoLike(asVideo);
+        const mapped = lockupViewVideoToVideoLike(asVideo);
+        if (!mapped) return null;
+        return {
+          ...mapped,
+          kind: "short",
+          durationFormatted:
+            mapped.durationFormatted && mapped.durationFormatted !== "—"
+              ? mapped.durationFormatted
+              : "SHORT",
+        };
       }
     }
-    return feedVideoToVideoLike(node);
+    const video = feedVideoToVideoLike(node);
+    if (video && isShortSearchNode(node)) {
+      return { ...video, kind: "short", durationFormatted: "SHORT" };
+    }
+    return video;
   } catch {
     return null;
   }
@@ -423,6 +466,24 @@ export function searchShelfChildren(node: unknown): unknown[] {
 
 export function isSearchShelfNode(node: unknown): boolean {
   return SHELF_TYPES.has(nodeType(node));
+}
+
+/** Shorts-tab item. Anything this tab returns is treated as a short. */
+export function channelShortToVideoLike(v: unknown): VideoLikeForSummary | null {
+  const mapped = mapSearchFeedNode(v);
+  if (mapped && (mapped.kind === "short" || mapped.durationFormatted === "SHORT" || isShortSearchNode(v))) {
+    return { ...mapped, kind: "short" };
+  }
+  const video = channelFeedVideoToVideoLike(v);
+  if (!video) return mapped ? { ...mapped, kind: "short" } : null;
+  return {
+    ...video,
+    kind: "short",
+    durationFormatted:
+      video.durationFormatted && video.durationFormatted !== "—"
+        ? video.durationFormatted
+        : "SHORT",
+  };
 }
 
 /**

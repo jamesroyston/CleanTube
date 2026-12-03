@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 
 import { useSavedChannels } from "@/context/SavedChannelsContext";
 import { fetchChannelResolveBatch } from "@/lib/channelResolveClient";
+import { isImmersivePlayerPath } from "@/lib/appShellNavigation";
 import { extractHighConfidenceChannelLookup } from "@/lib/youtubeUrl";
 import type { ChannelDetails } from "@/lib/youtubeTypes";
 import { effectiveSavedChannelKind } from "@/types/savedChannel";
@@ -31,7 +32,7 @@ export function SavedChannelMigration() {
   const attemptedIdsRef = useRef(new Set<string>());
 
   useEffect(() => {
-    if (pathname.startsWith("/watch")) return;
+    if (isImmersivePlayerPath(pathname)) return;
 
     const candidates = channels.filter((channel) => {
       if (effectiveSavedChannelKind(channel) !== "saved_channel") {

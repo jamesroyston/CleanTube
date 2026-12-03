@@ -14,6 +14,7 @@ import { ForYouSearchSectionMenu } from "@/components/ForYouSearchSectionMenu";
 import { LibrarySignInPrompt } from "@/components/LibrarySignInPrompt";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import type { VideoSummary } from "@/components/VideoSummary";
+import { ShortsCarouselRow } from "@/components/ShortsCarouselRow";
 import {
   VideoCarouselRow,
   VideoCarouselRowSkeleton,
@@ -50,6 +51,7 @@ function inProgressToVideoSummaries(entries: WatchProgressEntry[]): VideoSummary
     durationFormatted:
       formatYoutubeDurationSeconds(entry.durationSeconds) || "—",
     live: false,
+    kind: "video",
   }));
 }
 
@@ -272,12 +274,21 @@ export function ForYouFeedView({
                           />
                         ) : null}
                       </Stack>
-                      <VideoCarouselRow
-                        videos={section.videos}
-                        ariaLabel={section.title}
-                        forYouMenu
-                        onDismissFromForYou={dismissVideo}
-                      />
+                      {section.layout === "shorts" ? (
+                        <ShortsCarouselRow
+                          videos={section.videos}
+                          ariaLabel={section.title}
+                          forYouMenu
+                          onDismissFromForYou={dismissVideo}
+                        />
+                      ) : (
+                        <VideoCarouselRow
+                          videos={section.videos}
+                          ariaLabel={section.title}
+                          forYouMenu
+                          onDismissFromForYou={dismissVideo}
+                        />
+                      )}
                     </Box>
                     );
                   })}

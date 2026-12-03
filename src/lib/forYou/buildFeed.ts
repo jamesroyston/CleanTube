@@ -1,5 +1,6 @@
 import type { CloudSnapshot } from "@/lib/cloudLibrary/cloudStore";
 import { toVideoSummaries } from "@/lib/serializeVideo";
+import { isShortVideo } from "@/lib/youtubeTypes";
 import { effectiveSavedChannelKind } from "@/types/savedChannel";
 
 import { fetchForYouCandidates, recentHistorySeeds } from "./fetchCandidates";
@@ -256,6 +257,29 @@ function usedVideoIds(sections: ForYouSection[]): Set<string> {
   return used;
 }
 
+function buildShortsSection(
+  pool: ForYouCandidate[],
+  snapshot: CloudSnapshot,
+  rotationKey: string,
+  dismissedVideoIds: readonly string[],
+): ForYouSection | null {
+  const shorts = pool.filter((candidate) => isShortVideo(candidate.video));
+  const videos = rankSection(
+    shorts,
+    snapshot,
+    12,
+    rotationKey,
+    dismissedVideoIds,
+  );
+  if (videos.length === 0) return null;
+  return {
+    id: "shorts",
+    title: "Shorts",
+    videos,
+    layout: "shorts",
+  };
+}
+
 function buildMoreForYouSection(
   snapshot: CloudSnapshot,
   pool: ForYouCandidate[],
@@ -309,31 +333,32 @@ export async function buildForYouFeed(
     rotation,
     mutedSearchQueries,
   );
+  const longPool = pool.filter((candidate) => !isShortVideo(candidate.video));
 
   const channelSections = buildChannelSections(
     snapshot,
-    pool,
+    longPool,
     limits,
     rotation,
     dismissedVideoIds,
   );
   const becauseYouWatchedSections = buildBecauseYouWatchedSections(
     snapshot,
-    pool,
+    longPool,
     limits,
     rotation,
     dismissedVideoIds,
   );
   const pinnedSections = buildPinnedSearchSections(
     snapshot,
-    pool,
+    longPool,
     limits,
     rotation,
     dismissedVideoIds,
   );
   const recentSections = buildRecentSearchSections(
     snapshot,
-    pool,
+    longPool,
     recentSearches,
     mutedSearchQueries,
     limits,
@@ -341,7 +366,14 @@ export async function buildForYouFeed(
     dismissedVideoIds,
   );
 
+  const shortsSection = buildShortsSection(
+    pool,
+    snapshot,
+    rotation,
+    dismissedVideoIds,
+  );
   const primary = dedupeSections([
+    ...(shortsSection ? [shortsSection] : []),
     ...becauseYouWatchedSections,
     ...channelSections,
     ...pinnedSections,
@@ -349,7 +381,7 @@ export async function buildForYouFeed(
   ]);
   const moreSection = buildMoreForYouSection(
     snapshot,
-    pool,
+    longPool,
     limits,
     rotation,
     dismissedVideoIds,

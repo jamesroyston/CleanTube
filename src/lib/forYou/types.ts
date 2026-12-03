@@ -46,6 +46,8 @@ export type ForYouSection = {
   videos: VideoSummary[];
   /** Present on recent-search carousels so the heading menu can mute that query. */
   seedSearchQuery?: string;
+  /** Shorts render as a 9:16 row that opens the vertical player. */
+  layout?: "videos" | "shorts";
 };
 
 export type ForYouFeedResult = {
