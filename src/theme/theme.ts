@@ -545,11 +545,11 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
             backgroundColor: "transparent",
           },
           bar: ({ theme }) => ({
-            backgroundColor: theme.vars.palette.error.main,
+            backgroundColor: theme.vars.palette.text.primary,
           }),
           /** Default `color="primary"` paints this more specifically than `bar`. */
           barColorPrimary: ({ theme }) => ({
-            backgroundColor: theme.vars.palette.error.main,
+            backgroundColor: theme.vars.palette.text.primary,
           }),
         },
       },

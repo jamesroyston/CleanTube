@@ -259,6 +259,7 @@ export function LiteYouTubeEmbed({
     resumeSeconds != null && resumeSeconds > 0 ? resumeSeconds : start;
   const params = new URLSearchParams();
   params.set("enablejsapi", "1");
+  params.set("color", "red");
   params.set("cc_load_policy", "0");
   params.set("cc_lang_pref", "en");
   if (iframeStart != null) params.set("start", String(iframeStart));
