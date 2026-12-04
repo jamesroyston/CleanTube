@@ -392,6 +392,7 @@ export function WatchComments({
           </Typography>
           <ButtonGroup size="small" variant="outlined" aria-label="Comment sort">
             <Button
+              color="inherit"
               disabled={loading}
               onClick={() => loadComments("top", 1)}
               variant={sort === "top" ? "contained" : "outlined"}
@@ -399,6 +400,7 @@ export function WatchComments({
               Top
             </Button>
             <Button
+              color="inherit"
               disabled={loading}
               onClick={() => loadComments("newest", 1)}
               variant={sort === "newest" ? "contained" : "outlined"}

@@ -5,6 +5,7 @@ import Snackbar from "@mui/material/Snackbar";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useState } from "react";
 
+import { useSearchOverlay } from "@/context/SearchOverlayContext";
 import { isStandalonePwa } from "@/lib/pwaPlatform";
 import {
   claimColdLaunch,
@@ -23,6 +24,7 @@ import {
 export function ResumeLastVideoToast() {
   const router = useRouter();
   const pathname = usePathname();
+  const { searchOverlayOpen } = useSearchOverlay();
   const [marker, setMarker] = useState<ActiveWatchMarker | null>(null);
 
   useLayoutEffect(() => {
@@ -52,6 +54,16 @@ export function ResumeLastVideoToast() {
     clearActiveWatch();
   }, [marker, pathname]);
 
+  useEffect(() => {
+    if (!marker || !searchOverlayOpen) return;
+    setMarker(null);
+    clearActiveWatch();
+  }, [marker, searchOverlayOpen]);
+
+  function hideToast() {
+    setMarker(null);
+  }
+
   function dismiss() {
     setMarker(null);
     clearActiveWatch();
@@ -73,12 +85,16 @@ export function ResumeLastVideoToast() {
       autoHideDuration={10000}
       onClose={(_, reason) => {
         if (reason === "clickaway") return;
+        if (reason === "timeout") {
+          hideToast();
+          return;
+        }
         dismiss();
       }}
       message={message}
       anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
       action={
-        <Button size="small" onClick={resume} sx={{ color: "#fff" }}>
+        <Button size="small" onClick={resume} sx={{ color: "inherit" }}>
           Resume
         </Button>
       }

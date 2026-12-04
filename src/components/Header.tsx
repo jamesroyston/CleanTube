@@ -307,6 +307,7 @@ export const Header = forwardRef<HTMLDivElement, HeaderProps>(
     const appBar = (
         <AppBar
           ref={ref}
+          component="header"
           data-browse-header
           {...(desktopRail != null ? { "data-desktop-header-rail-inset": "" } : {})}
           position={

@@ -496,7 +496,11 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
           root: {
             borderRadius: 14,
             backgroundImage: "none",
-            backgroundColor: "#1C1C1E",
+            backgroundColor: "#2C2B28",
+            color: "#F6F4EF",
+            "& .MuiSnackbarContent-message, & .MuiSnackbarContent-action": {
+              color: "#F6F4EF",
+            },
           },
         },
       },
@@ -517,6 +521,11 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
             },
             "& .MuiButton-contained": {
               borderRadius: 8,
+              backgroundColor: theme.vars.palette.background.paper,
+              color: theme.vars.palette.text.primary,
+              "&:hover": {
+                backgroundColor: theme.vars.palette.background.paper,
+              },
             },
           }),
         },

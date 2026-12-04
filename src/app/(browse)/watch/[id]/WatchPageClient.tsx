@@ -16,7 +16,6 @@ import {
   useWatchUpNextVisible,
 } from "@/app/providers";
 import { WatchExperienceClient } from "@/components/WatchExperienceClient";
-import { WatchSheetFrame } from "@/components/WatchSheetFrame";
 import { preloadLiteYoutubeEmbed } from "@/components/LiteYouTubeEmbed";
 import { WatchLaterBanner } from "@/components/WatchLaterBanner";
 import { WatchNextCardSkeleton } from "@/components/WatchNextSidebar";
@@ -288,5 +287,5 @@ export function WatchPageClient({
   );
   }
 
-  return <WatchSheetFrame>{body}</WatchSheetFrame>;
+  return body;
 }
