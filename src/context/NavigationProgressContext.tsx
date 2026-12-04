@@ -87,12 +87,16 @@ export function NavigationProgressProvider({
       {pending ? (
         <LinearProgress
           aria-label="Loading"
+          color="error"
           sx={{
             left: 0,
             position: "fixed",
             right: 0,
             top: 0,
             zIndex: 2000,
+            "& .MuiLinearProgress-bar": {
+              backgroundColor: "error.main",
+            },
           }}
         />
       ) : null}

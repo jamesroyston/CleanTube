@@ -12,17 +12,14 @@ export function BootSplash() {
   useEffect(() => {
     if (!visible) return;
 
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const minHold = reduce ? 120 : 650;
     const maxHold = 4500;
     const started = performance.now();
     let frame = 0;
 
     const tick = () => {
-      const elapsed = performance.now() - started;
       const main = document.querySelector("main");
       const painted = main != null && main.getClientRects().length > 0;
-      if ((painted && elapsed >= minHold) || elapsed >= maxHold) {
+      if (painted || performance.now() - started >= maxHold) {
         setVisible(false);
         return;
       }

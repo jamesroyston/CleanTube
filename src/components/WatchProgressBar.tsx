@@ -44,7 +44,7 @@ export function WatchProgressBar({
         sx={{
           width: `${percent}%`,
           height: "100%",
-          bgcolor: "primary.main",
+          bgcolor: "error.main",
         }}
       />
     </Box>

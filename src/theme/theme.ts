@@ -547,6 +547,10 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
           bar: ({ theme }) => ({
             backgroundColor: theme.vars.palette.error.main,
           }),
+          /** Default `color="primary"` paints this more specifically than `bar`. */
+          barColorPrimary: ({ theme }) => ({
+            backgroundColor: theme.vars.palette.error.main,
+          }),
         },
       },
       MuiTooltip: {
