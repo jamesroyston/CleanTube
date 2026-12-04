@@ -26,8 +26,8 @@ enum AppConfig {
         "youtu.be",
     ]
 
-    /// #141816 — matches the web app's dark theme so launches don't flash white.
-    static let backgroundColor = UIColor(red: 0x14 / 255, green: 0x18 / 255, blue: 0x16 / 255, alpha: 1)
+    /// #000000 — matches the web app's dark grouped background so launches don't flash white.
+    static let backgroundColor = UIColor(red: 0, green: 0, blue: 0, alpha: 1)
 }
 
 extension URL {

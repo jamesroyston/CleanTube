@@ -1,7 +1,9 @@
-import { alpha, createTheme } from "@mui/material/styles";
+import type { Shadows } from "@mui/material/styles";
+import { createTheme } from "@mui/material/styles";
 import type {} from "@mui/material/themeCssVarsAugmentation";
 
 import { BREAKPOINT_VALUES } from "@/theme/breakpoints";
+import { TINTED_GLASS_BLUR } from "@/theme/glass";
 import { darkColorScheme, lightColorScheme } from "@/theme/tokens";
 
 type SsrMatchMedia = (query: string) => {
@@ -16,42 +18,39 @@ export type CreateAppThemeOptions = {
 };
 
 const fontFamily =
-  'var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif';
 
 const typographyScale = {
   fontFamily,
-  h1: { fontSize: "2.25rem", fontWeight: 700, lineHeight: 1.2, letterSpacing: "-0.02em" },
-  h2: { fontSize: "1.875rem", fontWeight: 700, lineHeight: 1.25, letterSpacing: "-0.02em" },
-  h3: { fontSize: "1.5rem", fontWeight: 600, lineHeight: 1.3, letterSpacing: "-0.015em" },
-  h4: { fontSize: "1.25rem", fontWeight: 600, lineHeight: 1.35, letterSpacing: "-0.01em" },
-  h5: { fontSize: "1.125rem", fontWeight: 600, lineHeight: 1.4 },
-  h6: { fontSize: "1rem", fontWeight: 600, lineHeight: 1.45 },
-  subtitle1: { fontSize: "1rem", fontWeight: 500, lineHeight: 1.5 },
-  subtitle2: { fontSize: "0.875rem", fontWeight: 500, lineHeight: 1.5 },
-  body1: { fontSize: "1rem", fontWeight: 400, lineHeight: 1.6 },
-  body2: { fontSize: "0.875rem", fontWeight: 400, lineHeight: 1.55 },
-  caption: { fontSize: "0.75rem", fontWeight: 400, lineHeight: 1.5 },
+  h1: { fontSize: "2.125rem", fontWeight: 700, lineHeight: 1.15, letterSpacing: "-0.022em" },
+  h2: { fontSize: "1.75rem", fontWeight: 700, lineHeight: 1.2, letterSpacing: "-0.02em" },
+  h3: { fontSize: "1.375rem", fontWeight: 700, lineHeight: 1.25, letterSpacing: "-0.015em" },
+  h4: { fontSize: "1.25rem", fontWeight: 600, lineHeight: 1.3, letterSpacing: "-0.012em" },
+  h5: { fontSize: "1.0625rem", fontWeight: 600, lineHeight: 1.3, letterSpacing: "-0.01em" },
+  h6: { fontSize: "1.0625rem", fontWeight: 600, lineHeight: 1.35, letterSpacing: "-0.01em" },
+  subtitle1: { fontSize: "1rem", fontWeight: 400, lineHeight: 1.35 },
+  subtitle2: { fontSize: "0.8125rem", fontWeight: 400, lineHeight: 1.35 },
+  body1: { fontSize: "1.0625rem", fontWeight: 400, lineHeight: 1.35 },
+  body2: { fontSize: "0.9375rem", fontWeight: 400, lineHeight: 1.4 },
+  caption: { fontSize: "0.75rem", fontWeight: 400, lineHeight: 1.35 },
   overline: {
-    fontSize: "0.6875rem",
-    fontWeight: 600,
-    lineHeight: 1.5,
-    letterSpacing: "0.06em",
-    textTransform: "uppercase" as const,
+    fontSize: "0.8125rem",
+    fontWeight: 400,
+    lineHeight: 1.35,
+    letterSpacing: "0em",
+    textTransform: "none" as const,
   },
   button: {
     fontFamily,
     fontWeight: 600,
-    fontSize: "0.875rem",
-    lineHeight: 1.5,
-    letterSpacing: "0.01em",
+    fontSize: "1.0625rem",
+    lineHeight: 1.3,
+    letterSpacing: "-0.01em",
     textTransform: "none" as const,
   },
 };
 
-const cardShadowLight =
-  "0 1px 2px rgba(26, 27, 30, 0.06), 0 4px 12px rgba(26, 27, 30, 0.04)";
-const cardShadowDark =
-  "0 1px 2px rgba(0, 0, 0, 0.24), 0 4px 12px rgba(0, 0, 0, 0.18)";
+const flatShadows = Array.from({ length: 25 }, () => "none") as Shadows;
 
 /**
  * Single MUI theme with CSS variables and light/dark color schemes.
@@ -70,36 +69,10 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
     },
     breakpoints: { values: BREAKPOINT_VALUES },
     shape: {
-      borderRadius: 12,
+      borderRadius: 10,
     },
     typography: typographyScale,
-    shadows: [
-      "none",
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-      cardShadowLight,
-    ],
+    shadows: flatShadows,
     components: {
       ...(ssrMatchMedia
         ? {
@@ -111,10 +84,12 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
       MuiCssBaseline: {
         styleOverrides: (theme) => ({
           html: {
+            fontFamily,
             WebkitFontSmoothing: "antialiased",
             MozOsxFontSmoothing: "grayscale",
           },
           body: {
+            fontFamily,
             backgroundColor: theme.vars.palette.background.default,
             color: theme.vars.palette.text.primary,
             scrollBehavior: "smooth",
@@ -127,8 +102,16 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
         },
         styleOverrides: {
           root: {
-            borderRadius: 9999,
-            paddingInline: 20,
+            borderRadius: 12,
+            paddingInline: 16,
+            minHeight: 44,
+            boxShadow: "none",
+          },
+          sizeSmall: {
+            minHeight: 32,
+            borderRadius: 10,
+            paddingInline: 12,
+            fontSize: "0.9375rem",
           },
         },
       },
@@ -139,13 +122,10 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
       },
       MuiChip: {
         styleOverrides: {
-          root: ({ theme }) => ({
+          root: {
             borderRadius: 8,
             fontWeight: 500,
-            ...theme.applyStyles("dark", {
-              backgroundColor: alpha(theme.palette.primary.main, 0.12),
-            }),
-          }),
+          },
           outlined: ({ theme }) => ({
             borderColor: theme.vars.palette.divider,
           }),
@@ -154,19 +134,22 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
       MuiListItemButton: {
         styleOverrides: {
           root: ({ theme }) => ({
-            borderRadius: 10,
-            marginInline: 8,
-            marginBlock: 2,
-            ...theme.applyStyles("dark", {
-              "&.Mui-selected": {
-                backgroundColor: alpha(theme.palette.primary.main, 0.16),
-              },
-            }),
-            ...theme.applyStyles("light", {
-              "&.Mui-selected": {
-                backgroundColor: alpha(theme.palette.primary.main, 0.12),
-              },
-            }),
+            "&.Mui-selected": {
+              backgroundColor: theme.vars.palette.action.selected,
+            },
+          }),
+        },
+      },
+      MuiListSubheader: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            fontSize: "0.8125rem",
+            fontWeight: 400,
+            lineHeight: 1.4,
+            letterSpacing: 0,
+            textTransform: "none",
+            color: theme.vars.palette.text.secondary,
+            backgroundColor: "transparent",
           }),
         },
       },
@@ -177,33 +160,53 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
           },
         },
       },
+      MuiSwitch: {
+        styleOverrides: {
+          switchBase: ({ theme }) => ({
+            "&.Mui-checked": {
+              color: "#FFFFFF",
+              "& + .MuiSwitch-track": {
+                backgroundColor: theme.vars.palette.success.main,
+                opacity: 1,
+              },
+            },
+          }),
+          track: ({ theme }) => ({
+            backgroundColor: theme.vars.palette.fill,
+            opacity: 1,
+          }),
+        },
+      },
       MuiAppBar: {
         styleOverrides: {
           root: ({ theme }) => ({
-            backgroundColor: theme.vars.palette.background.paper,
-            borderBottom: `1px solid ${theme.vars.palette.divider}`,
+            backgroundColor: theme.vars.palette.glass,
             color: theme.vars.palette.text.primary,
             backgroundImage: "none",
             boxShadow: "none",
+            borderBottom: `1px solid ${theme.vars.palette.divider}`,
+            backdropFilter: TINTED_GLASS_BLUR,
+            WebkitBackdropFilter: TINTED_GLASS_BLUR,
           }),
         },
       },
       MuiDrawer: {
         styleOverrides: {
           paper: ({ theme }) => ({
-            backgroundColor: theme.vars.palette.background.default,
+            backgroundColor: theme.vars.palette.background.paper,
             color: theme.vars.palette.text.primary,
+            backgroundImage: "none",
+            boxShadow: "none",
             borderRight: `1px solid ${theme.vars.palette.divider}`,
           }),
         },
       },
       MuiPaper: {
         styleOverrides: {
-          root: ({ theme }) => ({
+          root: {
             backgroundImage: "none",
-            ...theme.applyStyles("dark", { boxShadow: cardShadowDark }),
-            ...theme.applyStyles("light", { boxShadow: cardShadowLight }),
-          }),
+            boxShadow: "none",
+          },
         },
       },
       MuiCard: {
@@ -212,9 +215,8 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
             backgroundColor: theme.vars.palette.background.paper,
             border: `1px solid ${theme.vars.palette.divider}`,
             backgroundImage: "none",
+            boxShadow: "none",
             borderRadius: 12,
-            ...theme.applyStyles("dark", { boxShadow: cardShadowDark }),
-            ...theme.applyStyles("light", { boxShadow: cardShadowLight }),
           }),
         },
       },
@@ -222,34 +224,37 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
         styleOverrides: {
           paper: ({ theme }) => ({
             backgroundColor: theme.vars.palette.background.paper,
-            border: `1px solid ${theme.vars.palette.divider}`,
             backgroundImage: "none",
+            boxShadow: "none",
+            borderRadius: 14,
           }),
         },
       },
       MuiOutlinedInput: {
         styleOverrides: {
-          root: {
-            borderRadius: 8,
-          },
-          notchedOutline: ({ theme }) => ({
-            borderColor: alpha(theme.palette.text.primary, 0.2),
+          root: ({ theme }) => ({
+            borderRadius: 10,
+            backgroundColor: theme.vars.palette.fill,
           }),
+          notchedOutline: {
+            borderColor: "transparent",
+          },
         },
       },
       MuiBottomNavigationAction: {
         styleOverrides: {
           root: ({ theme }) => ({
             minWidth: 64,
+            color: theme.vars.palette.text.secondary,
             "&.Mui-selected": {
               color: theme.vars.palette.primary.main,
             },
           }),
           label: {
-            fontSize: "0.6875rem",
-            fontWeight: 600,
+            fontSize: "0.625rem",
+            fontWeight: 500,
             "&.Mui-selected": {
-              fontSize: "0.6875rem",
+              fontSize: "0.625rem",
             },
           },
         },
@@ -257,5 +262,3 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
     },
   });
 }
-
-export { cardShadowDark, cardShadowLight };

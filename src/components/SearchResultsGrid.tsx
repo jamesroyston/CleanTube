@@ -17,7 +17,6 @@ import { VideoCard } from "@/components/VideoCard";
 import type { VideoSummary } from "@/components/VideoSummary";
 import { channelPageHrefFromToken } from "@/lib/youtubeUrl";
 import type { ChannelSearchResult } from "@/lib/youtubeTypes";
-import { cardShadowDark, cardShadowLight } from "@/theme/theme";
 
 type SearchResultsGridProps = {
   channels: ChannelSearchResult[];
@@ -32,18 +31,10 @@ function ChannelCard({ channel }: { channel: ChannelSearchResult }) {
   return (
     <Card
       variant="outlined"
-      sx={(theme) => ({
+      sx={{
         height: "100%",
         position: "relative",
-        transition: "transform 0.15s ease, box-shadow 0.15s ease",
-        "@media (hover: hover) and (pointer: fine)": {
-          "&:hover": {
-            transform: "translateY(-2px)",
-            ...theme.applyStyles("dark", { boxShadow: cardShadowDark }),
-            ...theme.applyStyles("light", { boxShadow: cardShadowLight }),
-          },
-        },
-      })}
+      }}
     >
       <CardActionArea
         component={Link}

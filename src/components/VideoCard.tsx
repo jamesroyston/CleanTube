@@ -23,7 +23,6 @@ import { ForYouVideoCardMenu } from "@/components/ForYouVideoCardMenu";
 import { WatchLaterCardButton } from "@/components/WatchLaterCardButton";
 import { YouTubeThumbnailImage } from "@/components/YouTubeThumbnailImage";
 import { watchNavigationCaptureHandlers } from "@/lib/watchReturnNavigation";
-import { cardShadowDark, cardShadowLight } from "@/theme/theme";
 
 export type VideoCardProps = {
   video: VideoSummary;
@@ -46,30 +45,17 @@ export function VideoCard({
     <Card
       id={`search-video-${video.id}`}
       variant="outlined"
-      sx={(theme) => ({
+      sx={{
         height: "100%",
         display: "flex",
         flexDirection: "column",
-        transition: "transform 0.15s ease, box-shadow 0.15s ease",
         ...(carousel
           ? {
               touchAction: "pan-x pan-y",
               WebkitTapHighlightColor: "transparent",
             }
           : {}),
-        /**
-         * Guard hover behind a real pointer. On touch (iOS) `:hover` sticks after
-         * the first tap, so the first tap only triggers hover and the second
-         * actually navigates — gating it removes that double-tap feel.
-         */
-        "@media (hover: hover) and (pointer: fine)": {
-          "&:hover": {
-            transform: "translateY(-2px)",
-            ...theme.applyStyles("dark", { boxShadow: cardShadowDark }),
-            ...theme.applyStyles("light", { boxShadow: cardShadowLight }),
-          },
-        },
-      })}
+      }}
     >
       <Box sx={{ position: "relative" }}>
         <CardActionArea

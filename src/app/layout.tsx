@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
 import { Suspense } from "react";
 import { RootLayoutDynamic } from "@/app/RootLayoutDynamic";
 import { RootLayoutFallback } from "@/app/RootLayoutFallback";
@@ -8,13 +7,6 @@ import {
 } from "@/lib/compactLayoutBootstrap";
 import { getThemeMetaColors } from "@/theme/tokens";
 import "./globals.css";
-
-const plusJakarta = Plus_Jakarta_Sans({
-  weight: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-plus-jakarta",
-});
 
 export const metadata: Metadata = {
   title: "CleanTube",
@@ -58,12 +50,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={plusJakarta.variable}
-      data-theme="dark"
-      suppressHydrationWarning
-    >
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{ __html: COMPACT_LAYOUT_BOOTSTRAP_SCRIPT }}

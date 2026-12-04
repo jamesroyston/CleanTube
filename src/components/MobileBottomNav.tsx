@@ -18,6 +18,7 @@ import { BOTTOM_NAV_HEIGHT_PX } from "@/lib/compactLayout";
 import { CT_SAFE_BOTTOM, MOBILE_LANDSCAPE } from "@/lib/mobileLandscape";
 import { bottomNavValueFromPathname } from "@/lib/mobileNavRoutes";
 import { stopActiveWatchPlayer } from "@/lib/watchPlayerLifecycle";
+import { tintedGlassSx } from "@/theme/glass";
 
 const PREFETCH_ROUTES = ["/", "/library", "/account", "/history", "/watch-later"] as const;
 
@@ -54,7 +55,9 @@ export function MobileBottomNav({ inFlow = false }: MobileBottomNavProps) {
         ...(inFlow
           ? { flexShrink: 0 }
           : { top: "auto", bottom: 0, left: 0, right: 0 }),
+        ...tintedGlassSx,
         borderBottom: "none",
+        borderTop: (t) => `1px solid ${t.vars.palette.divider}`,
         zIndex: theme.zIndex.drawer,
         pb: CT_SAFE_BOTTOM,
         boxSizing: "border-box",
@@ -67,8 +70,8 @@ export function MobileBottomNav({ inFlow = false }: MobileBottomNavProps) {
         showLabels
         sx={{
           height: BOTTOM_NAV_HEIGHT_PX,
-          bgcolor: "background.paper",
-          borderTop: (t) => `1px solid ${t.vars.palette.divider}`,
+          bgcolor: "transparent",
+          borderTop: "none",
           /** Remove the synthetic tap delay so the first tap navigates immediately. */
           "& .MuiButtonBase-root": { touchAction: "manipulation" },
         }}

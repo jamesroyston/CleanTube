@@ -291,7 +291,7 @@ export function PullToRefresh({
           borderRadius: "50%",
           bgcolor: "background.paper",
           color: "primary.main",
-          boxShadow: 2,
+          boxShadow: "0 1px 4px rgba(0, 0, 0, 0.25)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",

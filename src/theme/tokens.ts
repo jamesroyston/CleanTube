@@ -1,42 +1,46 @@
 import type { ThemeMode } from "@/lib/themePersistence";
 
 /**
- * CleanTube brand palette — sea-glass teal + warm sand neutrals.
- * Intentionally unrelated to the legacy violet / magenta Daisy tokens.
+ * iOS system palette. Chrome uses `glass` (tinted, blurred). Reading surfaces
+ * use the solid grouped backgrounds. Accent is system blue.
  */
 const brand = {
   light: {
-    primary: "#0E7C73",
+    primary: "#007AFF",
     primaryContrast: "#FFFFFF",
-    secondary: "#B85C42",
+    secondary: "#8E8E93",
     secondaryContrast: "#FFFFFF",
-    background: "#F6F5F0",
-    paper: "#EBE9E2",
-    text: "#181917",
+    background: "#F2F2F7",
+    paper: "#FFFFFF",
+    text: "#000000",
+    fill: "#E5E5EA",
+    glass: "rgba(255, 255, 255, 0.78)",
   },
   dark: {
-    primary: "#5DD4CB",
-    primaryContrast: "#141816",
-    secondary: "#D49A7A",
-    secondaryContrast: "#141816",
-    background: "#141816",
-    paper: "#1F2422",
-    text: "#F2F1ED",
+    primary: "#0A84FF",
+    primaryContrast: "#FFFFFF",
+    secondary: "#8E8E93",
+    secondaryContrast: "#FFFFFF",
+    background: "#000000",
+    paper: "#1C1C1E",
+    text: "#FFFFFF",
+    fill: "#2C2C2E",
+    glass: "rgba(28, 28, 30, 0.82)",
   },
 } as const;
 
 const semantic = {
   light: {
-    info: { main: "#3B6B8C", contrastText: "#FFFFFF" },
-    success: { main: "#2F8F62", contrastText: "#FFFFFF" },
-    warning: { main: "#B8862E", contrastText: "#181917" },
-    error: { main: "#C44050", contrastText: "#FFFFFF" },
+    info: { main: "#32ADE6", contrastText: "#FFFFFF" },
+    success: { main: "#34C759", contrastText: "#FFFFFF" },
+    warning: { main: "#FF9500", contrastText: "#000000" },
+    error: { main: "#FF3B30", contrastText: "#FFFFFF" },
   },
   dark: {
-    info: { main: "#7EB8D4", contrastText: "#141816" },
-    success: { main: "#6BC99A", contrastText: "#141816" },
-    warning: { main: "#E5B84D", contrastText: "#141816" },
-    error: { main: "#F08088", contrastText: "#141816" },
+    info: { main: "#64D2FF", contrastText: "#000000" },
+    success: { main: "#30D158", contrastText: "#000000" },
+    warning: { main: "#FF9F0A", contrastText: "#000000" },
+    error: { main: "#FF453A", contrastText: "#000000" },
   },
 } as const;
 
@@ -51,15 +55,17 @@ export const lightPalette = {
   background: { default: brand.light.background, paper: brand.light.paper },
   text: {
     primary: brand.light.text,
-    secondary: "rgba(24, 25, 23, 0.72)",
+    secondary: "rgba(60, 60, 67, 0.6)",
   },
-  divider: "#1819171F",
+  divider: "#3C3C434A",
   action: {
-    hover: "#0E7C7314",
-    selected: "#0E7C7329",
-    disabled: "#18191761",
-    disabledBackground: "#1819170F",
+    hover: "#7878801F",
+    selected: "#78788029",
+    disabled: "#3C3C4361",
+    disabledBackground: "#78788014",
   },
+  fill: brand.light.fill,
+  glass: brand.light.glass,
   overlay: "#000000",
   scrim: "#000000",
 };
@@ -75,15 +81,17 @@ export const darkPalette = {
   background: { default: brand.dark.background, paper: brand.dark.paper },
   text: {
     primary: brand.dark.text,
-    secondary: "rgba(242, 241, 237, 0.72)",
+    secondary: "rgba(235, 235, 245, 0.6)",
   },
-  divider: "#F2F1ED1F",
+  divider: "#545458A6",
   action: {
-    hover: "#5DD4CB14",
-    selected: "#5DD4CB29",
-    disabled: "#F2F1ED61",
-    disabledBackground: "#F2F1ED0F",
+    hover: "#7878803D",
+    selected: "#78788052",
+    disabled: "#EBEBF561",
+    disabledBackground: "#78788029",
   },
+  fill: brand.dark.fill,
+  glass: brand.dark.glass,
   overlay: "#000000",
   scrim: "#000000",
 };
@@ -98,6 +106,6 @@ export function getThemeMetaColors(mode: ThemeMode): {
   const palette = mode === "dark" ? darkPalette : lightPalette;
   return {
     backgroundColor: palette.background.default,
-    themeColor: palette.primary.main,
+    themeColor: palette.background.default,
   };
 }

@@ -58,6 +58,7 @@ import {
 import { stopActiveWatchPlayer } from "@/lib/watchPlayerLifecycle";
 
 import { drawerRailTransition } from "@/components/ChannelsSidebar";
+import { tintedGlassSx } from "@/theme/glass";
 
 /** Browse layouts: stacked header (mobile) vs fixed bar inset by library rail (`md+`). */
 export type BrowseHeaderLayout =
@@ -317,6 +318,7 @@ export const Header = forwardRef<HTMLDivElement, HeaderProps>(
           color="default"
           sx={[
             {
+              ...tintedGlassSx,
               pt: CT_SAFE_TOP,
               pl: CT_SAFE_LEFT,
               pr: CT_SAFE_RIGHT,

@@ -16,6 +16,7 @@ import {
   useWatchUpNextVisible,
 } from "@/app/providers";
 import { WatchExperienceClient } from "@/components/WatchExperienceClient";
+import { WatchSheetFrame } from "@/components/WatchSheetFrame";
 import { preloadLiteYoutubeEmbed } from "@/components/LiteYouTubeEmbed";
 import { WatchLaterBanner } from "@/components/WatchLaterBanner";
 import { WatchNextCardSkeleton } from "@/components/WatchNextSidebar";
@@ -199,11 +200,16 @@ export function WatchPageClient({
     }) ?? 0;
 
   if (isInitialLoad) {
-    return <WatchPageSkeleton videoId={videoId} />;
+    return (
+      <WatchSheetFrame>
+        <WatchPageSkeleton videoId={videoId} />
+      </WatchSheetFrame>
+    );
   }
 
   if (!video) {
     return (
+      <WatchSheetFrame>
       <Container maxWidth="sm" sx={{ py: 8 }}>
         <Box sx={{ textAlign: "center" }}>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 700, mb: 1 }}>
@@ -222,6 +228,7 @@ export function WatchPageClient({
           </Stack>
         </Box>
       </Container>
+      </WatchSheetFrame>
     );
   }
 
@@ -231,6 +238,7 @@ export function WatchPageClient({
   const channelPageHref = channelHrefForWatchVideo(video);
 
   return (
+    <WatchSheetFrame>
     <Box
       component="main"
       sx={{
@@ -276,5 +284,6 @@ export function WatchPageClient({
         commentsFetchOnMount={commentsEnabled}
       />
     </Box>
+    </WatchSheetFrame>
   );
 }
