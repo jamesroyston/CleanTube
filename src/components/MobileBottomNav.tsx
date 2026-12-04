@@ -81,7 +81,7 @@ export function MobileBottomNav() {
             bgcolor: "rgba(30, 30, 34, 0.55)",
             boxShadow: "0 10px 28px rgba(0, 0, 0, 0.35)",
             "& .MuiBottomNavigationAction-root.Mui-selected": {
-              bgcolor: "rgba(255, 255, 255, 0.16)",
+              bgcolor: "rgba(255, 255, 255, 0.28)",
             },
           }),
           /** Remove the synthetic tap delay so the first tap navigates immediately. */
@@ -97,7 +97,7 @@ export function MobileBottomNav() {
             color: "text.secondary",
             "&.Mui-selected": {
               color: "text.primary",
-              bgcolor: "rgba(0, 0, 0, 0.06)",
+              bgcolor: "rgba(0, 0, 0, 0.12)",
             },
           },
         }}
