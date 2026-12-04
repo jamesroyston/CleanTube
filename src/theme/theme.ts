@@ -119,10 +119,13 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
             paddingInline: 12,
             fontSize: "0.9375rem",
           },
+          text: ({ theme }) => ({
+            color: theme.vars.palette.text.primary,
+          }),
           outlined: ({ theme }) => ({
             borderColor: "transparent",
             backgroundColor: theme.vars.palette.fill,
-            color: theme.vars.palette.primary.main,
+            color: theme.vars.palette.text.primary,
             "&:hover": {
               borderColor: "transparent",
               backgroundColor: theme.vars.palette.action.hover,
@@ -193,8 +196,38 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
       },
       MuiSwitch: {
         styleOverrides: {
+          root: {
+            width: 51,
+            height: 31,
+            padding: 0,
+            overflow: "visible",
+            "& .MuiSwitch-switchBase": {
+              padding: 2,
+              "&.Mui-checked": {
+                transform: "translateX(20px)",
+              },
+            },
+            "&.MuiSwitch-sizeSmall": {
+              width: 51,
+              height: 31,
+              padding: 0,
+              "& .MuiSwitch-thumb": {
+                width: 27,
+                height: 27,
+              },
+              "& .MuiSwitch-switchBase": {
+                padding: 2,
+                "&.Mui-checked": {
+                  transform: "translateX(20px)",
+                },
+              },
+            },
+          },
           switchBase: ({ theme }) => ({
+            padding: 2,
+            color: "#FFFFFF",
             "&.Mui-checked": {
+              transform: "translateX(20px)",
               color: "#FFFFFF",
               "& + .MuiSwitch-track": {
                 backgroundColor: theme.vars.palette.success.main,
@@ -202,9 +235,22 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
               },
             },
           }),
+          thumb: {
+            width: 27,
+            height: 27,
+            backgroundColor: "#FFFFFF",
+            boxShadow: "0 1px 3px rgba(0, 0, 0, 0.28)",
+          },
           track: ({ theme }) => ({
-            backgroundColor: theme.vars.palette.fill,
+            borderRadius: 16,
             opacity: 1,
+            zIndex: 0,
+            ...theme.applyStyles("light", {
+              backgroundColor: "#D1D1D6",
+            }),
+            ...theme.applyStyles("dark", {
+              backgroundColor: "#39393D",
+            }),
           }),
         },
       },

@@ -1,13 +1,10 @@
 "use client";
 
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import Box from "@mui/material/Box";
-import IconButton from "@mui/material/IconButton";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
-import { tintedGlassSx } from "@/theme/glass";
 import { resolveWatchBackTarget } from "@/hooks/useWatchBackTarget";
 import { useCompactViewport } from "@/hooks/useCompactViewport";
 import { shouldReplaceWatchBackNavigation } from "@/lib/appShellNavigation";
@@ -180,7 +177,7 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
           left: 0,
           right: 0,
           bottom: 0,
-          top: 10,
+          top: "calc(env(safe-area-inset-top, 0px) + 8px)",
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
@@ -210,19 +207,20 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           sx={{
-            ...tintedGlassSx,
             flexShrink: 0,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            position: "relative",
-            pt: "max(10px, env(safe-area-inset-top, 0px))",
-            pb: 1.25,
+            bgcolor: "background.default",
+            pt: 1,
+            pb: 1,
             touchAction: "none",
             [MOBILE_LANDSCAPE]: { display: "none" },
           }}
         >
-          <IconButton
+          <Box
+            component="button"
+            type="button"
             aria-label="Close"
             onClick={() => {
               if (dragRef.current.moved) {
@@ -232,21 +230,18 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
               dismiss();
             }}
             sx={{
-              position: "absolute",
-              left: 4,
-              bottom: 2,
-              color: "primary.main",
-            }}
-          >
-            <KeyboardArrowDownIcon />
-          </IconButton>
-          <Box
-            aria-hidden
-            sx={{
               width: 36,
               height: 5,
+              p: 0,
+              border: 0,
               borderRadius: 999,
               bgcolor: "text.disabled",
+              position: "relative",
+              "&::before": {
+                content: '""',
+                position: "absolute",
+                inset: "-16px -28px",
+              },
             }}
           />
         </Box>
@@ -269,6 +264,18 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
     </Box>
   );
 
-  if (!portalTarget) return sheet;
+  if (!portalTarget) {
+    return (
+      <Box
+        aria-hidden
+        sx={{
+          position: "fixed",
+          inset: 0,
+          zIndex: (t) => t.zIndex.modal,
+          bgcolor: "background.default",
+        }}
+      />
+    );
+  }
   return createPortal(sheet, portalTarget);
 }

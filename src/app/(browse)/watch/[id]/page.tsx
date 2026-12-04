@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { WatchSheetFrame } from "@/components/WatchSheetFrame";
 import { WatchPageClient, WatchPageSkeleton } from "./WatchPageClient";
 import {
   parseWatchCommentsVisibleCookie,
@@ -61,7 +62,13 @@ async function WatchPageContent({ params }: PageProps) {
  */
 export default function WatchPage(props: PageProps) {
   return (
-    <Suspense fallback={<WatchPageSkeleton videoId="" />}>
+    <Suspense
+      fallback={
+        <WatchSheetFrame>
+          <WatchPageSkeleton videoId="" />
+        </WatchSheetFrame>
+      }
+    >
       <WatchPageContent {...props} />
     </Suspense>
   );
