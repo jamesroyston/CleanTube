@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
+import { kickIosPwaTopBlurFix } from "@/components/IosPwaTopBlurFix";
 import { resolveWatchBackTarget } from "@/hooks/useWatchBackTarget";
 import { useCompactViewport } from "@/hooks/useCompactViewport";
 import { shouldReplaceWatchBackNavigation } from "@/lib/appShellNavigation";
@@ -71,6 +72,7 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
       } else {
         root.setAttribute("data-watch-sheet", "1");
         header?.setAttribute("inert", "");
+        kickIosPwaTopBlurFix();
       }
     };
     syncChrome();

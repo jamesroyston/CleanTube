@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { RootLayoutDynamic } from "@/app/RootLayoutDynamic";
+import { IosPwaTopBlurFix } from "@/components/IosPwaTopBlurFix";
 import { RootLayoutFallback } from "@/app/RootLayoutFallback";
 import {
   COMPACT_LAYOUT_BOOTSTRAP_SCRIPT,
@@ -58,6 +59,7 @@ export default function RootLayout({
       </head>
       <body style={{ margin: 0 }}>
         <div className="ct-remove-blur" aria-hidden="true" />
+        <IosPwaTopBlurFix />
         <Suspense fallback={<RootLayoutFallback>{children}</RootLayoutFallback>}>
           <RootLayoutDynamic>{children}</RootLayoutDynamic>
         </Suspense>
