@@ -55,6 +55,37 @@ html[data-app-shell="1"] .ct-remove-blur {
   background-clip: text;
 }
 
+/**
+ * Solid band in the status-bar inset. iOS drops the wide PWA blur when an
+ * opaque layer fills that area. Fixed so it does not push the page down;
+ * the app bar already pads for the same inset.
+ */
+@media (display-mode: standalone),
+  (display-mode: fullscreen),
+  (display-mode: minimal-ui) {
+  .ct-ios-status-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 3500;
+    height: env(safe-area-inset-top, 0px);
+    background-color: var(--ct-status-fill);
+    pointer-events: none;
+  }
+}
+
+html[data-app-shell="1"] .ct-ios-status-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3500;
+  height: env(safe-area-inset-top, 0px);
+  background-color: var(--ct-status-fill);
+  pointer-events: none;
+}
+
 #ct-ios-blur-cover {
   display: none;
   position: fixed;

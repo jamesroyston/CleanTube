@@ -59,6 +59,7 @@ export default function RootLayout({
       </head>
       <body style={{ margin: 0 }}>
         <div className="ct-remove-blur" aria-hidden="true" />
+        <header className="ct-ios-status-header" aria-hidden="true" />
         <IosPwaTopBlurFix />
         <Suspense fallback={<RootLayoutFallback>{children}</RootLayoutFallback>}>
           <RootLayoutDynamic>{children}</RootLayoutDynamic>

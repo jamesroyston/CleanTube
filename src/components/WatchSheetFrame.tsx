@@ -2,10 +2,8 @@
 
 import Box from "@mui/material/Box";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef } from "react";
 
-import { kickIosPwaTopBlurFix } from "@/components/IosPwaTopBlurFix";
 import { resolveWatchBackTarget } from "@/hooks/useWatchBackTarget";
 import { useCompactViewport } from "@/hooks/useCompactViewport";
 import { shouldReplaceWatchBackNavigation } from "@/lib/appShellNavigation";
@@ -13,15 +11,6 @@ import { MOBILE_LANDSCAPE, MOBILE_LANDSCAPE_QUERY } from "@/lib/mobileLandscape"
 import { stopActiveWatchPlayer } from "@/lib/watchPlayerLifecycle";
 
 const SHEET_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
-
-function subscribeNoop() {
-  return () => {};
-}
-
-/** Server and the hydration render stay in the page tree. The next render portals. */
-function watchSheetPortalTarget(): HTMLElement | null {
-  return document.body;
-}
 
 /**
  * Portrait phone watch presentation. The route still replaces the feed, so the
@@ -38,11 +27,6 @@ export function WatchSheetFrame({ children }: { children: React.ReactNode }) {
 function WatchSheet({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const panelRef = useRef<HTMLDivElement>(null);
-  const portalTarget = useSyncExternalStore(
-    subscribeNoop,
-    watchSheetPortalTarget,
-    () => null,
-  );
   const dragRef = useRef({
     active: false,
     originY: 0,
@@ -72,7 +56,6 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
       } else {
         root.setAttribute("data-watch-sheet", "1");
         header?.setAttribute("inert", "");
-        kickIosPwaTopBlurFix();
       }
     };
     syncChrome();
@@ -194,8 +177,8 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
           bgcolor: "background.default",
           animation: `ct-sheet-in 0.42s ${SHEET_EASE}`,
           "@keyframes ct-sheet-in": {
-            from: { transform: "translate3d(0, 100%, 0)" },
-            to: { transform: "translate3d(0, 0, 0)" },
+            from: { top: "100%" },
+            to: { top: "0px" },
           },
           "@media (prefers-reduced-motion: reduce)": {
             animation: "none",
@@ -272,18 +255,5 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
     </Box>
   );
 
-  if (!portalTarget) {
-    return (
-      <Box
-        aria-hidden
-        sx={{
-          position: "fixed",
-          inset: 0,
-          zIndex: (t) => t.zIndex.modal,
-          bgcolor: "background.default",
-        }}
-      />
-    );
-  }
-  return createPortal(sheet, portalTarget);
+  return sheet;
 }

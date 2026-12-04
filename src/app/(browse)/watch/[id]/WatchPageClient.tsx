@@ -8,7 +8,7 @@ import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 
 import {
@@ -199,17 +199,12 @@ export function WatchPageClient({
       start: searchParams.get("start") ?? undefined,
     }) ?? 0;
 
-  if (isInitialLoad) {
-    return (
-      <WatchSheetFrame>
-        <WatchPageSkeleton videoId={videoId} />
-      </WatchSheetFrame>
-    );
-  }
+  let body: ReactNode;
 
-  if (!video) {
-    return (
-      <WatchSheetFrame>
+  if (isInitialLoad) {
+    body = <WatchPageSkeleton videoId={videoId} />;
+  } else if (!video) {
+    body = (
       <Container maxWidth="sm" sx={{ py: 8 }}>
         <Box sx={{ textAlign: "center" }}>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 700, mb: 1 }}>
@@ -228,17 +223,14 @@ export function WatchPageClient({
           </Stack>
         </Box>
       </Container>
-      </WatchSheetFrame>
     );
-  }
-
+  } else {
   const title = video.title ?? "Video";
   const thumb =
     video.thumbnailUrl ?? `https://i.ytimg.com/vi/${videoId}/sddefault.jpg`;
   const channelPageHref = channelHrefForWatchVideo(video);
 
-  return (
-    <WatchSheetFrame>
+  body = (
     <Box
       component="main"
       sx={{
@@ -284,6 +276,8 @@ export function WatchPageClient({
         commentsFetchOnMount={commentsEnabled}
       />
     </Box>
-    </WatchSheetFrame>
   );
+  }
+
+  return <WatchSheetFrame>{body}</WatchSheetFrame>;
 }
