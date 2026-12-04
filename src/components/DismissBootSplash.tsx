@@ -3,8 +3,10 @@
 import { useEffect } from "react";
 
 /**
- * The boot splash is plain HTML so it paints before React. Drop it once the
- * app has mounted, after a short hold so the mark is actually visible.
+ * The boot splash is in the server HTML so it paints before React. Hide it
+ * after the page is up, but leave the node in place. Removing it makes React
+ * throw on the next navigation (`removeChild` on a node it still owns), which
+ * is the full-screen "This page couldn't load" error.
  */
 export function DismissBootSplash() {
   useEffect(() => {
@@ -15,12 +17,19 @@ export function DismissBootSplash() {
     const minHold = reduce ? 120 : 650;
     const maxHold = 4500;
     const started = performance.now();
-    let removeTimer = 0;
     let frame = 0;
+    let hidden = false;
 
     const finish = () => {
+      if (hidden) return;
+      hidden = true;
       el.classList.add("ct-boot-out");
-      removeTimer = window.setTimeout(() => el.remove(), 400);
+      el.setAttribute("aria-hidden", "true");
+      const style = document.createElement("style");
+      style.setAttribute("data-ct-boot-hide", "");
+      style.textContent =
+        "#ct-boot{visibility:hidden!important;pointer-events:none!important}";
+      document.head.appendChild(style);
     };
 
     const tick = () => {
@@ -37,7 +46,6 @@ export function DismissBootSplash() {
 
     return () => {
       window.cancelAnimationFrame(frame);
-      window.clearTimeout(removeTimer);
     };
   }, []);
 
