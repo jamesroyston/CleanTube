@@ -111,14 +111,14 @@ export function LandscapeNavRail() {
           </Box>
         ) : null}
 
-        <Tooltip title="Home" placement="left">
+        <Tooltip title="For You" placement="left">
           <IconButton
             component={Link}
             href="/"
             replace={shouldReplaceAppNavigation(pathname, "/")}
             prefetch
             scroll={false}
-            aria-label="Home"
+            aria-label="For You"
             aria-current={active === "home" ? "page" : undefined}
             onClick={() => stopActiveWatchPlayer()}
             sx={active === "home" ? RAIL_BUTTON_ACTIVE_SX : RAIL_BUTTON_SX}

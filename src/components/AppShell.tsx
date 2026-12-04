@@ -213,7 +213,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   const mobileMainPaddingBottom = compactMainPaddingBottom(
     showBottomNav,
     0,
-    !appShellViewport,
+    true,
   );
 
   /**
@@ -446,16 +446,11 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       )}
       </Box>
 
-      {/**
-       * Last row of the shell column. In an installed app shell the bottom bar
-       * is in normal flow here; in a browser tab it stays a fixed overlay and
-       * the DOM position does not matter.
-       */}
       <CompactLayoutChrome
         showBottomNav={showBottomNav}
         bottomNav={
           <Suspense fallback={null}>
-            <MobileBottomNav inFlow={appShellViewport} />
+            <MobileBottomNav />
           </Suspense>
         }
       />

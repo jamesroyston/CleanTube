@@ -14,10 +14,9 @@ import { isNativeAppShell, isStandalonePwa } from "@/lib/pwaPlatform";
  *
  * In a browser tab the document has to scroll so the URL bar can collapse. An
  * installed shell has no collapsing chrome, so the app owns a viewport-sized
- * frame with its own scroller and in-flow bottom bar instead. That keeps every
- * piece of chrome out of `position: fixed`, which iOS WebKit drifts out of
- * place while the *document* scrolls (webkit.org/b/301172) — the bug that let
- * the bottom app bar ride up over the feed.
+ * frame with its own scroller. The document itself does not scroll, which is
+ * what lets the bottom pill stay `position: fixed` over the feed. iOS WebKit
+ * drifts fixed chrome only while the document scrolls (webkit.org/b/301172).
  */
 const APP_SHELL_MEDIA_QUERY =
   "(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)";
@@ -62,7 +61,10 @@ export function useAppShellViewport(): boolean {
   return mobileExperience && installed;
 }
 
-/** False when the bottom app bar is an in-flow row rather than a fixed overlay. */
+/**
+ * False inside the installed shell. That scroller already reserves room for
+ * the floating pill, so pages must not add the same gutter again.
+ */
 export function useBottomNavOverlaysContent(): boolean {
   return !useAppShellViewport();
 }

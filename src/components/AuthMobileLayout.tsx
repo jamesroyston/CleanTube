@@ -6,11 +6,11 @@ import { Suspense, useEffect } from "react";
 import { CompactLayoutChrome } from "@/components/CompactLayoutChrome";
 import { Header } from "@/components/Header";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
+import { useAppShellViewport } from "@/hooks/useAppShellViewport";
 import {
-  useAppShellViewport,
-  useCompactMainPaddingBottom,
-} from "@/hooks/useAppShellViewport";
-import { useShowBottomNav } from "@/hooks/useCompactViewport";
+  compactMainPaddingBottom,
+  useShowBottomNav,
+} from "@/hooks/useCompactViewport";
 import { APP_SHELL_SCROLL_ATTR } from "@/lib/compactLayout";
 
 function HeaderFallback() {
@@ -20,7 +20,7 @@ function HeaderFallback() {
 export function AuthMobileLayout({ children }: { children: React.ReactNode }) {
   const showBottomNav = useShowBottomNav();
   const appShellViewport = useAppShellViewport();
-  const mainPaddingBottom = useCompactMainPaddingBottom(24);
+  const mainPaddingBottom = compactMainPaddingBottom(showBottomNav, 24, true);
 
   useEffect(() => {
     if (!appShellViewport) return;
@@ -68,7 +68,7 @@ export function AuthMobileLayout({ children }: { children: React.ReactNode }) {
       </Box>
       <CompactLayoutChrome
         showBottomNav={showBottomNav}
-        bottomNav={<MobileBottomNav inFlow={appShellViewport} />}
+        bottomNav={<MobileBottomNav />}
       />
     </Box>
   );

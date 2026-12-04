@@ -1,6 +1,6 @@
 "use client";
 
-import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
+import DynamicFeedOutlinedIcon from "@mui/icons-material/DynamicFeedOutlined";
 import SubscriptionsOutlinedIcon from "@mui/icons-material/SubscriptionsOutlined";
 import VideoLibraryOutlinedIcon from "@mui/icons-material/VideoLibraryOutlined";
 import BottomNavigation from "@mui/material/BottomNavigation";
@@ -23,15 +23,7 @@ import { stopActiveWatchPlayer } from "@/lib/watchPlayerLifecycle";
 
 const PREFETCH_ROUTES = ["/", "/subscriptions", "/library", "/history", "/watch-later"] as const;
 
-type MobileBottomNavProps = {
-  /**
-   * In an installed app shell the bar is the last row of a viewport-sized flex
-   * column rather than a fixed overlay, so iOS can never drift it up the page.
-   */
-  inFlow?: boolean;
-};
-
-export function MobileBottomNav({ inFlow = false }: MobileBottomNavProps) {
+export function MobileBottomNav() {
   const theme = useTheme();
   const compact = useCompactViewport();
   const pathname = usePathname();
@@ -53,15 +45,21 @@ export function MobileBottomNav({ inFlow = false }: MobileBottomNavProps) {
       aria-label="Primary"
       data-mobile-chrome
       sx={{
-        ...(inFlow
-          ? { position: "static", flexShrink: 0 }
-          : { position: "fixed", left: 0, right: 0, bottom: 0 }),
+        /**
+         * Always fixed over the feed. The installed shell locks document
+         * scroll, so this does not hit the iOS fixed-position drift bug.
+         */
+        position: "fixed",
+        left: 0,
+        right: 0,
+        bottom: 0,
         zIndex: theme.zIndex.drawer,
         px: 2,
         pt: `${BOTTOM_NAV_FLOAT_GAP_PX}px`,
         pb: `calc(${CT_SAFE_BOTTOM} + ${BOTTOM_NAV_FLOAT_GAP_PX}px)`,
         boxSizing: "border-box",
         pointerEvents: "none",
+        bgcolor: "transparent",
         /** Landscape moves nav to the right-edge rail. */
         [MOBILE_LANDSCAPE]: { display: "none" },
       }}
@@ -74,11 +72,17 @@ export function MobileBottomNav({ inFlow = false }: MobileBottomNavProps) {
           height: BOTTOM_NAV_HEIGHT_PX,
           px: 0.5,
           borderRadius: 999,
-          bgcolor: "background.paper",
+          bgcolor: "rgba(247, 247, 248, 0.62)",
+          backdropFilter: "blur(18px) saturate(1.4)",
+          WebkitBackdropFilter: "blur(18px) saturate(1.4)",
           border: (t) => `1px solid ${t.vars.palette.divider}`,
-          boxShadow: "0 8px 24px rgba(0, 0, 0, 0.16)",
+          boxShadow: "0 8px 24px rgba(0, 0, 0, 0.12)",
           ...theme.applyStyles("dark", {
-            boxShadow: "0 10px 28px rgba(0, 0, 0, 0.4)",
+            bgcolor: "rgba(30, 30, 34, 0.55)",
+            boxShadow: "0 10px 28px rgba(0, 0, 0, 0.35)",
+            "& .MuiBottomNavigationAction-root.Mui-selected": {
+              bgcolor: "rgba(255, 255, 255, 0.16)",
+            },
           }),
           /** Remove the synthetic tap delay so the first tap navigates immediately. */
           "& .MuiButtonBase-root": { touchAction: "manipulation" },
@@ -93,7 +97,7 @@ export function MobileBottomNav({ inFlow = false }: MobileBottomNavProps) {
             color: "text.secondary",
             "&.Mui-selected": {
               color: "text.primary",
-              bgcolor: "fill",
+              bgcolor: "rgba(0, 0, 0, 0.06)",
             },
           },
         }}
@@ -115,9 +119,9 @@ export function MobileBottomNav({ inFlow = false }: MobileBottomNavProps) {
         }}
       >
         <BottomNavigationAction
-          label="Home"
+          label="For You"
           value="home"
-          icon={<HomeOutlinedIcon />}
+          icon={<DynamicFeedOutlinedIcon />}
         />
         <BottomNavigationAction
           label="Subscriptions"
