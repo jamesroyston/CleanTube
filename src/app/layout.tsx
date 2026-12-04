@@ -59,7 +59,7 @@ export default function RootLayout({
         />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var m=localStorage.getItem("cleantube-theme")||"dark";var t=m;if(m==="system"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}if(t!=="light"&&t!=="dark")t="dark";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();`,
+            __html: `(function(){try{var m=localStorage.getItem("cleantube-theme")||"dark";var t=m;if(m==="system"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}if(t!=="light"&&t!=="dark")t="dark";var root=document.documentElement;root.setAttribute("data-theme",t);var bg=t==="light"?"#F2F2F7":"#141416";root.style.backgroundColor=bg;root.style.setProperty("--ct-boot-bg",bg);root.style.setProperty("--ct-boot-fg",t==="light"?"#1C1C1E":"#E8E8EA");}catch(e){}})();`,
           }}
         />
       </head>

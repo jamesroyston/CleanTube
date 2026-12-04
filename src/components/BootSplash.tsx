@@ -19,7 +19,14 @@ export function BootSplash() {
     const tick = () => {
       const main = document.querySelector("main");
       const painted = main != null && main.getClientRects().length > 0;
-      if (painted || performance.now() - started >= maxHold) {
+      if (painted) {
+        // After the page has actually painted, not on a timer.
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => setVisible(false));
+        });
+        return;
+      }
+      if (performance.now() - started >= maxHold) {
         setVisible(false);
         return;
       }
@@ -33,8 +40,32 @@ export function BootSplash() {
   if (!visible) return null;
 
   return (
-    <div id="ct-boot" role="status" aria-label="Loading CleanTube">
-      <svg className="ct-boot-mark" viewBox="0 0 64 64" aria-hidden="true">
+    <div
+      id="ct-boot"
+      role="status"
+      aria-label="Loading CleanTube"
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 5000,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 18,
+        margin: 0,
+        background: "var(--ct-boot-bg, #141416)",
+        color: "var(--ct-boot-fg, #E8E8EA)",
+        fontFamily:
+          '-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif',
+      }}
+    >
+      <svg
+        viewBox="0 0 64 64"
+        width={72}
+        height={72}
+        aria-hidden="true"
+      >
         <path
           className="ct-wave"
           d="M 6 42 C 14 36, 22 48, 30 42 S 46 36, 54 42"
@@ -59,7 +90,9 @@ export function BootSplash() {
           strokeLinejoin="round"
         />
       </svg>
-      <div className="ct-boot-word">CleanTube</div>
+      <div style={{ fontSize: "1.05rem", fontWeight: 600, letterSpacing: "-0.02em" }}>
+        CleanTube
+      </div>
     </div>
   );
 }
