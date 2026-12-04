@@ -12,8 +12,8 @@ export default function BrowseLayout({
 }>) {
   return (
     <AppShell>
-      <ResumeLastVideoToast />
       <Suspense fallback={null}>
+        <ResumeLastVideoToast />
         <WatchLandscapeViewportFit />
         <SearchScrollRestore />
       </Suspense>
