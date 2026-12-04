@@ -3,7 +3,6 @@
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 
-import { isImmersivePlayerPath } from "@/lib/appShellNavigation";
 import {
   getBackToSearchHref,
   getLastSearchQuery,
@@ -30,7 +29,7 @@ export function resolveWatchBackTarget(): WatchBackTarget | null {
 /** Contextual return target when viewing `/watch/[id]` (sessionStorage + last search). */
 export function useWatchBackTarget(): WatchBackTarget | null {
   const pathname = usePathname();
-  const isWatchPage = isImmersivePlayerPath(pathname);
+  const isWatchPage = pathname.startsWith("/watch/");
   const [target, setTarget] = useState<WatchBackTarget | null>(null);
 
   const hydrate = useCallback(() => {

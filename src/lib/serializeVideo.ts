@@ -1,4 +1,4 @@
-import { isShortVideo, type VideoLikeForSummary } from "@/lib/youtubeTypes";
+import type { VideoLikeForSummary } from "@/lib/youtubeTypes";
 
 import type { VideoSummary } from "@/components/VideoSummary";
 
@@ -106,21 +106,15 @@ export function toVideoSummary(video: VideoLikeForSummary): VideoSummary | null 
     video,
     thumbnailUrl,
   );
-  const short = isShortVideo(video);
   return {
     id,
     title: video.title?.trim() || "Untitled",
     thumbnailUrl,
     thumbnailFallbackUrls,
     channelName: video.channelName?.trim() || "Unknown channel",
-    durationFormatted: video.live
-      ? "LIVE"
-      : short
-        ? "SHORT"
-        : video.durationFormatted || "—",
+    durationFormatted: video.live ? "LIVE" : video.durationFormatted || "—",
     uploadedAt: video.uploadedAt,
     live: video.live,
-    kind: short ? "short" : "video",
   };
 }
 

@@ -8,16 +8,14 @@ import { getChannelDetailsCached } from "@/lib/youtubeChannelResolveCache";
 
 type PageProps = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ sort?: string; page?: string; grid?: string; tab?: string }>;
+  searchParams: Promise<{ sort?: string; page?: string; grid?: string }>;
 };
 
 function canonicalChannelPath(
   rawId: string,
   pageRaw?: string,
-  tabRaw?: string,
 ): string {
   const qs = new URLSearchParams();
-  if (tabRaw === "shorts") qs.set("tab", "shorts");
   if (pageRaw && pageRaw !== "1") qs.set("page", pageRaw);
   const query = qs.toString();
   return `/channel/${rawId}${query ? `?${query}` : ""}`;
@@ -40,16 +38,14 @@ export async function generateMetadata({
 
 async function ChannelPageContent({ params, searchParams }: PageProps) {
   const { id: rawId } = await params;
-  const { sort: sortRaw, page: pageRaw, grid: gridRaw, tab: tabRaw } =
-    await searchParams;
+  const { sort: sortRaw, page: pageRaw, grid: gridRaw } = await searchParams;
   const id = decodeRouteToken(rawId);
-  const tab = tabRaw === "shorts" ? "shorts" : undefined;
 
   if (sortRaw === "popular" || gridRaw?.trim()) {
-    redirect(canonicalChannelPath(rawId, pageRaw, tab));
+    redirect(canonicalChannelPath(rawId, pageRaw));
   }
 
-  return <ChannelPageClient channelId={id} pageRaw={pageRaw} tab={tab} />;
+  return <ChannelPageClient channelId={id} pageRaw={pageRaw} />;
 }
 
 /**

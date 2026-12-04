@@ -1,17 +1,13 @@
 import type { RecentSearchEntry } from "@/lib/cloudRecentSearches/types";
 import type { CloudSnapshot } from "@/lib/cloudLibrary/cloudStore";
 import { searchMixedResultsCached } from "@/lib/youtubeSearchCache";
-import {
-  getChannelShortsPageCached,
-  getChannelVideosPageCached,
-} from "@/lib/youtubeChannel";
+import { getChannelVideosPageCached } from "@/lib/youtubeChannel";
 import { getChannelDetailsCached } from "@/lib/youtubeChannelResolveCache";
 import { getWatchNextRelatedVideos } from "@/lib/youtubeWatchNext";
 import { extractHighConfidenceChannelLookup } from "@/lib/youtubeUrl";
 import type { SavedChannel } from "@/types/savedChannel";
 import { effectiveSavedChannelKind } from "@/types/savedChannel";
 import type { WatchProgressEntry } from "@/types/watchProgress";
-import { isShortVideo } from "@/lib/youtubeTypes";
 import {
   forYouDayKey,
   isRecentEnoughHistorySeed,
@@ -185,40 +181,6 @@ export async function fetchFromSavedChannel(
   }
 }
 
-const FOR_YOU_SHORTS_CHANNEL_LIMIT = 3;
-const FOR_YOU_SHORTS_PER_CHANNEL = 8;
-
-/** One shorts-tab page from a few saved channels. Kept separate from the uploads grid. */
-export async function fetchShortsFromSavedChannels(
-  channels: readonly SavedChannel[],
-): Promise<ForYouCandidate[]> {
-  const picked = channels.slice(0, FOR_YOU_SHORTS_CHANNEL_LIMIT);
-  const batches = await mapWithBoundedConcurrency(
-    picked,
-    FOR_YOU_SHORTS_CHANNEL_LIMIT,
-    async (channel) => {
-      const channelId = await resolveChannelIdForFetch(channel);
-      if (!channelId) return [] as ForYouCandidate[];
-      try {
-        const page = await getChannelShortsPageCached({
-          channelId,
-          pageToken: "1",
-          limit: FOR_YOU_SHORTS_PER_CHANNEL,
-        });
-        if (!page?.videos.length) return [];
-        return page.videos.filter(isShortVideo).map((video) => ({
-          video,
-          source: "saved_channel" as const,
-          seedChannelName: channel.name,
-        }));
-      } catch {
-        return [];
-      }
-    },
-  );
-  return batches.flat();
-}
-
 export async function fetchFromPinnedSearch(
   channel: SavedChannel,
   limits: ForYouFeedLimits,
@@ -383,7 +345,6 @@ export async function fetchForYouCandidates(
     withTimeout(request, SOURCE_FETCH_TIMEOUT_MS, []);
 
   const batches = await Promise.all([
-    bounded(fetchShortsFromSavedChannels(channelEntries)),
     mapWithBoundedConcurrency(channelEntries, FETCH_CONCURRENCY, (ch) =>
       bounded(fetchFromSavedChannel(ch, limits)),
     ),

@@ -70,7 +70,6 @@ function lockupToVideoLike(item: unknown): VideoLikeForSummary | null {
     durationFormatted: live ? "LIVE" : durationFormatted,
     uploadedAt,
     live,
-    kind: "video",
     thumbnailUrls: [preferredYoutubeThumbnailPath(id)],
   };
 }

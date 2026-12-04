@@ -46,7 +46,6 @@ export function LandscapeNavRail() {
   const { openSearchOverlay } = useSearchOverlay();
   const watchBack = useWatchBackTarget();
   const active = bottomNavValueFromPathname(pathname);
-  if (pathname.startsWith("/shorts/")) return null;
 
   return (
     <Box

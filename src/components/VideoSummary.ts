@@ -1,5 +1,3 @@
-import type { VideoKind } from "@/lib/youtubeTypes";
-
 export type VideoSummary = {
   id: string;
   title: string;
@@ -10,6 +8,4 @@ export type VideoSummary = {
   durationFormatted: string;
   uploadedAt?: string;
   live: boolean;
-  /** Omitted on older cached payloads; `"SHORT"` duration still counts as a short. */
-  kind?: VideoKind;
 };

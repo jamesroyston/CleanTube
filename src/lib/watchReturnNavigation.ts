@@ -1,4 +1,3 @@
-import { isImmersivePlayerPath } from "@/lib/appShellNavigation";
 import {
   readCurrentScrollTop,
   saveScrollPosition,
@@ -65,7 +64,7 @@ export function setWatchReturnTarget(href: string, label: string): void {
   try {
     const url = new URL(href, window.location.origin);
     if (url.origin !== window.location.origin) return;
-    if (isImmersivePlayerPath(url.pathname)) return;
+    if (url.pathname.startsWith("/watch/")) return;
     const stored = `${url.pathname}${url.search}`;
     sessionStorage.setItem(HREF_KEY, stored);
     sessionStorage.setItem(LABEL_KEY, label);
@@ -82,7 +81,7 @@ export function getWatchReturnTarget(): { href: string; label: string } | null {
     if (!href || !label) return null;
     const url = new URL(href, window.location.origin);
     if (url.origin !== window.location.origin) return null;
-    if (isImmersivePlayerPath(url.pathname)) return null;
+    if (url.pathname.startsWith("/watch/")) return null;
     return { href: `${url.pathname}${url.search}`, label };
   } catch {
     return null;
@@ -126,7 +125,7 @@ export function deriveWatchReturnTarget(
 /** Call before navigating to a watch page so back link is correct on first paint. */
 export function captureWatchReturnFromCurrentLocation(videoId?: string): void {
   if (typeof window === "undefined") return;
-  if (isImmersivePlayerPath(window.location.pathname)) {
+  if (window.location.pathname.startsWith("/watch/")) {
     return;
   }
   const target = deriveWatchReturnTarget(

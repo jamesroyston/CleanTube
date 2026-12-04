@@ -1,8 +1,5 @@
 import type { CloudSnapshot } from "@/lib/cloudLibrary/cloudStore";
 import { toVideoSummaries } from "@/lib/serializeVideo";
-import { isShortVideo } from "@/lib/youtubeTypes";
-import { getShortsReelSequence } from "@/lib/youtubeShorts";
-import type { VideoSummary } from "@/components/VideoSummary";
 import { effectiveSavedChannelKind } from "@/types/savedChannel";
 
 import { fetchForYouCandidates, recentHistorySeeds } from "./fetchCandidates";
@@ -259,138 +256,6 @@ function usedVideoIds(sections: ForYouSection[]): Set<string> {
   return used;
 }
 
-function summaryFromReel(video: {
-  id: string;
-  title: string;
-  channelName: string;
-  thumbnailUrl: string;
-}): VideoSummary {
-  return {
-    id: video.id,
-    title: video.title,
-    thumbnailUrl: video.thumbnailUrl,
-    channelName: video.channelName,
-    durationFormatted: "SHORT",
-    live: false,
-    kind: "short",
-  };
-}
-
-function buildShortsSection(
-  pool: ForYouCandidate[],
-  snapshot: CloudSnapshot,
-  rotationKey: string,
-  dismissedVideoIds: readonly string[],
-  general: VideoSummary[],
-): ForYouSection | null {
-  const shorts = pool.filter((candidate) => isShortVideo(candidate.video));
-  const fromLibrary = rankSection(
-    shorts,
-    snapshot,
-    6,
-    rotationKey,
-    dismissedVideoIds,
-  );
-  const dismissed = new Set(dismissedVideoIds);
-  const videos: VideoSummary[] = [];
-  const seen = new Set<string>();
-  for (const video of [...general, ...fromLibrary]) {
-    if (!video.id || seen.has(video.id) || dismissed.has(video.id)) continue;
-    seen.add(video.id);
-    videos.push(video);
-    if (videos.length >= 16) break;
-  }
-  if (videos.length === 0) return null;
-  return {
-    id: "shorts",
-    title: "Shorts",
-    videos,
-    layout: "shorts",
-  };
-}
-
-function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(fallback), ms);
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      () => {
-        clearTimeout(timer);
-        resolve(fallback);
-      },
-    );
-  });
-}
-
-async function reelSummaries(videoId: string, limit: number): Promise<VideoSummary[]> {
-  try {
-    const page = await getShortsReelSequence({ videoId });
-    return page.videos.slice(0, limit).map(summaryFromReel);
-  } catch {
-    return [];
-  }
-}
-
-function interleave(groups: VideoSummary[][]): VideoSummary[] {
-  const out: VideoSummary[] = [];
-  const longest = groups.reduce((max, group) => Math.max(max, group.length), 0);
-  for (let index = 0; index < longest; index += 1) {
-    for (const group of groups) {
-      const video = group[index];
-      if (video) out.push(video);
-    }
-  }
-  return out;
-}
-
-/**
- * Related shorts come from YouTube's reel sequence for recent watches.
- * One older watch, or one hop past the first related short, supplies a
- * discovery set that is mixed in rather than replacing the related ones.
- */
-async function generalShortsForFeed(
-  snapshot: CloudSnapshot,
-  pool: ForYouCandidate[],
-): Promise<VideoSummary[]> {
-  const history = recentHistorySeeds(snapshot.watchProgress, 4).map(
-    (entry) => entry.videoId,
-  );
-  const librarySeed = pool.find((candidate) => isShortVideo(candidate.video))
-    ?.video.id;
-  const relatedSeeds = (history.length > 0 ? history.slice(0, 2) : librarySeed ? [librarySeed] : []).filter(
-    Boolean,
-  );
-  if (relatedSeeds.length === 0) return [];
-
-  const relatedGroups = await Promise.all(
-    relatedSeeds.map((seed) => withTimeout(reelSummaries(seed, 5), 8_000, [])),
-  );
-  const hopSeed =
-    history[3] ||
-    relatedGroups[0]?.[relatedGroups[0].length - 1]?.id;
-  const discovery = hopSeed
-    ? await withTimeout(reelSummaries(hopSeed, 5), 8_000, [])
-    : [];
-
-  const mixed: VideoSummary[] = [];
-  const related = interleave(relatedGroups);
-  let relatedIndex = 0;
-  let discoveryIndex = 0;
-  while (
-    mixed.length < 12 &&
-    (relatedIndex < related.length || discoveryIndex < discovery.length)
-  ) {
-    if (relatedIndex < related.length) mixed.push(related[relatedIndex++]!);
-    if (discoveryIndex < discovery.length && mixed.length < 12) {
-      mixed.push(discovery[discoveryIndex++]!);
-    }
-  }
-  return mixed;
-}
-
 function buildMoreForYouSection(
   snapshot: CloudSnapshot,
   pool: ForYouCandidate[],
@@ -444,33 +309,31 @@ export async function buildForYouFeed(
     rotation,
     mutedSearchQueries,
   );
-  const generalShorts = await generalShortsForFeed(snapshot, pool);
-  const longPool = pool.filter((candidate) => !isShortVideo(candidate.video));
 
   const channelSections = buildChannelSections(
     snapshot,
-    longPool,
+    pool,
     limits,
     rotation,
     dismissedVideoIds,
   );
   const becauseYouWatchedSections = buildBecauseYouWatchedSections(
     snapshot,
-    longPool,
+    pool,
     limits,
     rotation,
     dismissedVideoIds,
   );
   const pinnedSections = buildPinnedSearchSections(
     snapshot,
-    longPool,
+    pool,
     limits,
     rotation,
     dismissedVideoIds,
   );
   const recentSections = buildRecentSearchSections(
     snapshot,
-    longPool,
+    pool,
     recentSearches,
     mutedSearchQueries,
     limits,
@@ -478,15 +341,7 @@ export async function buildForYouFeed(
     dismissedVideoIds,
   );
 
-  const shortsSection = buildShortsSection(
-    pool,
-    snapshot,
-    rotation,
-    dismissedVideoIds,
-    generalShorts,
-  );
   const primary = dedupeSections([
-    ...(shortsSection ? [shortsSection] : []),
     ...becauseYouWatchedSections,
     ...channelSections,
     ...pinnedSections,
@@ -494,7 +349,7 @@ export async function buildForYouFeed(
   ]);
   const moreSection = buildMoreForYouSection(
     snapshot,
-    longPool,
+    pool,
     limits,
     rotation,
     dismissedVideoIds,

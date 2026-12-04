@@ -371,7 +371,6 @@ function videoItemToVideoLike(item: VideoListItem): VideoLikeForSummary | null {
     durationFormatted: live ? "LIVE" : formatYoutubeDurationSeconds(seconds),
     uploadedAt: relativeTimeFromIso(snippet?.publishedAt),
     live,
-    kind: "video",
     thumbnailUrls: collectThumbnailUrls(snippet?.thumbnails),
   };
 }

@@ -1,6 +1,7 @@
 # iOS redesign — how Shorts should follow
 
-**Status:** Applied on `main`. The player came from `origin/cursor/shorts-player-e812`.  
+**Status:** Guidance for a later rebase. Shorts are not on `main`.  
+**Follow:** `origin/cursor/shorts-player-e812` (vertical player).  
 **Do not revive:** `origin/feat/youtube-shorts`, which centers a 9:16 embed in a normal page.
 
 The redesign on `main` is system blue, grouped gray, true black, the system font, and tinted glass on bars only. The watch page slides up over a flat scrim and **replaces** the feed. Shorts should take the same materials without becoming a second copy of that sheet.

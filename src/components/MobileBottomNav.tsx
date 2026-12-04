@@ -44,7 +44,7 @@ export function MobileBottomNav({ inFlow = false }: MobileBottomNavProps) {
     }
   }, [router]);
 
-  if (!compact || searchOverlayOpen || pathname.startsWith("/shorts/")) return null;
+  if (!compact || searchOverlayOpen) return null;
 
   return (
     <AppBar

@@ -51,7 +51,6 @@ import {
 } from "@/lib/youtube";
 import { CT_SAFE_LEFT, CT_SAFE_RIGHT, CT_SAFE_TOP, MOBILE_LANDSCAPE } from "@/lib/mobileLandscape";
 import { extractStartSecondsFromYoutubeInput } from "@/lib/youtubeTime";
-import { isYoutubeShortsUrl } from "@/lib/youtubeUrl";
 import {
   normalizeResultSortParam,
   normalizeSearchSortParam,
@@ -200,14 +199,6 @@ export const Header = forwardRef<HTMLDivElement, HeaderProps>(
       if (trimmed && isLikelyYouTubeUrl(trimmed)) {
         const fromUrl = extractVideoIdFromUrl(trimmed);
         if (fromUrl) {
-          if (isYoutubeShortsUrl(trimmed)) {
-            start();
-            startTransition(() => {
-              closeSearchOverlay(true);
-              router.push(`/shorts/${fromUrl}`);
-            });
-            return;
-          }
           const startSeconds = extractStartSecondsFromYoutubeInput(trimmed);
           const qs =
             startSeconds != null && startSeconds > 0
@@ -363,7 +354,6 @@ export const Header = forwardRef<HTMLDivElement, HeaderProps>(
                 },
             /** Landscape phones: nav lives in the right-edge rail instead. */
             showBottomNav ? { [MOBILE_LANDSCAPE]: { display: "none" } } : null,
-            pathname.startsWith("/shorts/") ? { display: "none" } : null,
           ]}
         >
           <Toolbar
