@@ -1,46 +1,47 @@
 import type { ThemeMode } from "@/lib/themePersistence";
 
 /**
- * Matte monotone palette. Bars use solid `glass` (no blur). Primary is ink,
- * not blue, so buttons and selection stay in the same warm gray family.
+ * Rich iOS colors on softened surfaces. Primary stays system blue. Text and
+ * pages avoid pure black and pure white, which read as harsh on a phone screen.
+ * Bars use solid `glass` so iOS does not stack its own PWA blur on a translucent bar.
  */
 const brand = {
   light: {
-    primary: "#3A3935",
-    primaryContrast: "#F6F4EF",
-    secondary: "#8A877F",
-    secondaryContrast: "#F6F4EF",
-    background: "#E7E4DE",
-    paper: "#F6F4EF",
-    text: "#2C2B28",
-    fill: "#DDD9D2",
-    glass: "#E7E4DE",
+    primary: "#007AFF",
+    primaryContrast: "#F7F7F8",
+    secondary: "#8E8E93",
+    secondaryContrast: "#F7F7F8",
+    background: "#F2F2F7",
+    paper: "#F7F7F8",
+    text: "#1C1C1E",
+    fill: "#E5E5EA",
+    glass: "#F2F2F7",
   },
   dark: {
-    primary: "#E6E2D8",
-    primaryContrast: "#1A1917",
-    secondary: "#9C988F",
-    secondaryContrast: "#1A1917",
-    background: "#161614",
-    paper: "#232220",
-    text: "#E6E2D8",
-    fill: "#2E2D2A",
-    glass: "#161614",
+    primary: "#0A84FF",
+    primaryContrast: "#F2F2F4",
+    secondary: "#8E8E93",
+    secondaryContrast: "#141416",
+    background: "#141416",
+    paper: "#1E1E22",
+    text: "#E8E8EA",
+    fill: "#2A2A2E",
+    glass: "#141416",
   },
 } as const;
 
 const semantic = {
   light: {
-    info: { main: "#6E7C86", contrastText: "#F6F4EF" },
-    success: { main: "#6E8F78", contrastText: "#F6F4EF" },
-    warning: { main: "#B08958", contrastText: "#1A1917" },
-    error: { main: "#B4655D", contrastText: "#F6F4EF" },
+    info: { main: "#32ADE6", contrastText: "#F7F7F8" },
+    success: { main: "#34C759", contrastText: "#F7F7F8" },
+    warning: { main: "#FF9500", contrastText: "#1C1C1E" },
+    error: { main: "#FF3B30", contrastText: "#F7F7F8" },
   },
   dark: {
-    info: { main: "#A8B4BC", contrastText: "#1A1917" },
-    success: { main: "#8FB39A", contrastText: "#1A1917" },
-    warning: { main: "#C9A36E", contrastText: "#1A1917" },
-    error: { main: "#D39A94", contrastText: "#1A1917" },
+    info: { main: "#64D2FF", contrastText: "#141416" },
+    success: { main: "#30D158", contrastText: "#141416" },
+    warning: { main: "#FF9F0A", contrastText: "#141416" },
+    error: { main: "#FF453A", contrastText: "#141416" },
   },
 } as const;
 
@@ -55,9 +56,9 @@ export const lightPalette = {
   background: { default: brand.light.background, paper: brand.light.paper },
   text: {
     primary: brand.light.text,
-    secondary: "rgba(44, 43, 40, 0.58)",
+    secondary: "rgba(60, 60, 67, 0.6)",
   },
-  divider: "#2C2B281F",
+  divider: "#3C3C434A",
   action: {
     hover: "#7878801F",
     selected: "#78788029",
@@ -81,9 +82,9 @@ export const darkPalette = {
   background: { default: brand.dark.background, paper: brand.dark.paper },
   text: {
     primary: brand.dark.text,
-    secondary: "rgba(230, 226, 216, 0.62)",
+    secondary: "rgba(232, 232, 234, 0.64)",
   },
-  divider: "#E6E2D81F",
+  divider: "#E8E8EA1F",
   action: {
     hover: "#7878803D",
     selected: "#78788052",

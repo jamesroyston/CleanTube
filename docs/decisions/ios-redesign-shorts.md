@@ -4,7 +4,7 @@
 **Follow:** `origin/cursor/shorts-player-e812` (vertical player).  
 **Do not revive:** `origin/feat/youtube-shorts`, which centers a 9:16 embed in a normal page.
 
-The redesign on `main` is matte warm gray, ink instead of blue, and the system font. Bars are **solid**. iOS 26/27 draws its own blur over a home-screen PWA, and a translucent `backdrop-filter` bar stacks a second haze on it. Do not add `backdrop-filter` anywhere in Shorts. The watch page is a sheet that replaces the feed. Shorts should not become a second copy of that sheet.
+The redesign on `main` is system blue on softened black and white, and the system font. Bars are **solid**. iOS 26/27 draws its own blur over a home-screen PWA, and a translucent `backdrop-filter` bar stacks a second haze on it. Do not add `backdrop-filter` anywhere in Shorts. The watch page is a sheet that replaces the feed. Shorts should not become a second copy of that sheet.
 
 ## Player
 

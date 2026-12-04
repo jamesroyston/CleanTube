@@ -3,8 +3,8 @@ import Container from "@mui/material/Container";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { ForYouFeedView } from "@/components/ForYouFeedView";
 import { ForYouHome } from "@/components/ForYouHome";
-import { ForYouPageFallback } from "@/components/ForYouPageFallback";
 import { HomeSearchResultsClient } from "@/components/HomeSearchResultsClient";
 import { LastSearchSync } from "@/components/LastSearchSync";
 import {
@@ -33,7 +33,9 @@ function HomeFallback() {
   return (
     <Box component="main" sx={{ pb: 6 }}>
       <Container maxWidth="xl" sx={{ pt: 2 }}>
-        <ForYouPageFallback />
+        {/* Cached feed renders immediately. The server sign-in check must not
+            replace it with a skeleton on every return from watch. */}
+        <ForYouFeedView signedIn />
       </Container>
     </Box>
   );
