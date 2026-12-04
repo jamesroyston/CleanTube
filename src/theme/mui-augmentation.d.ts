@@ -6,7 +6,7 @@ declare module "@mui/material/styles" {
     scrim: string;
     /** Solid field fill (search, inputs). */
     fill: string;
-    /** Tinted bar material. Pair with backdrop-filter; the color is already opaque enough to read. */
+    /** Opaque bar fill. Solid so iOS does not stack its PWA status blur on a translucent bar. */
     glass: string;
   }
   interface PaletteOptions {

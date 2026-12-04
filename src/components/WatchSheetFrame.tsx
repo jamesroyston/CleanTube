@@ -54,6 +54,7 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const mq = window.matchMedia(MOBILE_LANDSCAPE_QUERY);
+    const root = document.documentElement;
     const header = document.querySelector("[data-browse-header]");
     const clearTransform = () => {
       if (!mq.matches) return;
@@ -64,13 +65,18 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
     };
     const syncChrome = () => {
       clearTransform();
-      if (!header) return;
-      if (mq.matches) header.removeAttribute("inert");
-      else header.setAttribute("inert", "");
+      if (mq.matches) {
+        root.removeAttribute("data-watch-sheet");
+        header?.removeAttribute("inert");
+      } else {
+        root.setAttribute("data-watch-sheet", "1");
+        header?.setAttribute("inert", "");
+      }
     };
     syncChrome();
     mq.addEventListener("change", syncChrome);
     return () => {
+      root.removeAttribute("data-watch-sheet");
       header?.removeAttribute("inert");
       mq.removeEventListener("change", syncChrome);
     };
@@ -177,7 +183,7 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
           left: 0,
           right: 0,
           bottom: 0,
-          top: "calc(env(safe-area-inset-top, 0px) + 8px)",
+          top: 0,
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
@@ -212,7 +218,7 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
             alignItems: "center",
             justifyContent: "center",
             bgcolor: "background.default",
-            pt: 1,
+            pt: "calc(env(safe-area-inset-top, 0px) + 8px)",
             pb: 1,
             touchAction: "none",
             [MOBILE_LANDSCAPE]: { display: "none" },

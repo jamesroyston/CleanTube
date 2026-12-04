@@ -14,7 +14,7 @@ const brand = {
     paper: "#FFFFFF",
     text: "#000000",
     fill: "#E5E5EA",
-    glass: "rgba(255, 255, 255, 0.78)",
+    glass: "#F2F2F7",
   },
   dark: {
     primary: "#0A84FF",
@@ -25,7 +25,7 @@ const brand = {
     paper: "#1C1C1E",
     text: "#FFFFFF",
     fill: "#2C2C2E",
-    glass: "rgba(28, 28, 30, 0.82)",
+    glass: "#000000",
   },
 } as const;
 

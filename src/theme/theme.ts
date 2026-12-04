@@ -3,7 +3,6 @@ import { createTheme } from "@mui/material/styles";
 import type {} from "@mui/material/themeCssVarsAugmentation";
 
 import { BREAKPOINT_VALUES } from "@/theme/breakpoints";
-import { TINTED_GLASS_BLUR } from "@/theme/glass";
 import { darkColorScheme, lightColorScheme } from "@/theme/tokens";
 
 type SsrMatchMedia = (query: string) => {
@@ -262,8 +261,6 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
             backgroundImage: "none",
             boxShadow: "none",
             borderBottom: `1px solid ${theme.vars.palette.divider}`,
-            backdropFilter: TINTED_GLASS_BLUR,
-            WebkitBackdropFilter: TINTED_GLASS_BLUR,
           }),
         },
       },
@@ -499,9 +496,7 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
           root: {
             borderRadius: 14,
             backgroundImage: "none",
-            backgroundColor: "rgba(28, 28, 30, 0.92)",
-            backdropFilter: TINTED_GLASS_BLUR,
-            WebkitBackdropFilter: TINTED_GLASS_BLUR,
+            backgroundColor: "#1C1C1E",
           },
         },
       },

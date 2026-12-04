@@ -57,6 +57,7 @@ export default function RootLayout({
         />
       </head>
       <body style={{ margin: 0 }}>
+        <div className="ct-remove-blur" aria-hidden="true" />
         <Suspense fallback={<RootLayoutFallback>{children}</RootLayoutFallback>}>
           <RootLayoutDynamic>{children}</RootLayoutDynamic>
         </Suspense>
