@@ -22,6 +22,9 @@ function isIosStandalone(): boolean {
  */
 export function kickIosPwaTopBlurFix(): void {
   if (typeof window === "undefined" || !isIosStandalone()) return;
+  // Sliding the panel while the watch sheet is up covers the player and
+  // brings the blur back over the video.
+  if (document.documentElement.getAttribute("data-watch-sheet") === "1") return;
 
   let cover = document.getElementById("ct-ios-blur-cover");
   let panel = document.getElementById("ct-ios-blur-panel");
@@ -54,7 +57,21 @@ export function kickIosPwaTopBlurFix(): void {
 
 export function IosPwaTopBlurFix() {
   useEffect(() => {
-    kickIosPwaTopBlurFix();
+    const kick = () => {
+      if (document.visibilityState === "hidden") return;
+      kickIosPwaTopBlurFix();
+    };
+    kick();
+    // iOS often paints the blur after the first frame, once the launch
+    // screen is gone. A second pass catches that. Not on a loop.
+    const later = window.setTimeout(kick, 700);
+    window.addEventListener("pageshow", kick);
+    document.addEventListener("visibilitychange", kick);
+    return () => {
+      window.clearTimeout(later);
+      window.removeEventListener("pageshow", kick);
+      document.removeEventListener("visibilitychange", kick);
+    };
   }, []);
   return null;
 }

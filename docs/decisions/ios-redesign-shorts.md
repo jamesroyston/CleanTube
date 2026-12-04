@@ -33,7 +33,7 @@ Channel and search grids stay denser for shorts (`xs: 6` and up). They sit on th
 
 `cursor/shorts-player-e812` hides the header on `/shorts/` and on portrait `/watch/`, and hides the bottom nav on `/shorts/`.
 
-- Keep the header and bottom nav hidden on `/shorts/`. The phone bar is the logo, the word “CleanTube”, a search icon, and the account menu. The bottom nav is a translucent pill floating over the feed: For You, Subscriptions, and Library. The selected tab is a lighter fill, not blue. That pill is the only `backdrop-filter` on `main`. Do not copy it onto the reel or the top bar. None of that should sit on the reel.
+- Keep the header and bottom nav hidden on `/shorts/`. The phone bar is the logo, the word “CleanTube”, a search icon, and the account menu. The bottom nav is a floating pill over the feed: For You, Subscriptions, and Library. The selected tab is a lighter fill, not blue. The pill does not use `backdrop-filter`. Do not add one on the reel or the top bar. None of that should sit on the reel.
 - Do not set `data-watch-sheet` and do not reapply “hide the header on portrait watch.” Portrait watch on `main` is the sheet, which hides the app bar itself. The branch’s on-video back swipe would stack a second watch chrome on that sheet.
 - `/shorts/` keeps the same return target and installed-app history rules as `/watch/`.
 - Outlined and text buttons on `main` use the label color (white in dark mode, black in light), not blue. On-video Shorts type stays white in both schemes, because the stage stays black.

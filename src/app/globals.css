@@ -38,7 +38,7 @@ html[data-theme="light"] {
     height: 11px;
     z-index: 4000;
     pointer-events: none;
-    background: var(--mui-palette-glass, var(--ct-status-fill));
+    background: var(--ct-status-fill);
     -webkit-background-clip: text;
     background-clip: text;
   }
@@ -50,7 +50,7 @@ html[data-app-shell="1"] .ct-remove-blur {
   height: 11px;
   z-index: 4000;
   pointer-events: none;
-  background: var(--mui-palette-glass, var(--ct-status-fill));
+  background: var(--ct-status-fill);
   -webkit-background-clip: text;
   background-clip: text;
 }

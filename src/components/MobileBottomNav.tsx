@@ -79,13 +79,11 @@ export function MobileBottomNav() {
           height: BOTTOM_NAV_HEIGHT_PX,
           px: 0.5,
           borderRadius: 999,
-          bgcolor: "rgba(247, 247, 248, 0.78)",
-          backdropFilter: "blur(18px) saturate(1.4)",
-          WebkitBackdropFilter: "blur(18px) saturate(1.4)",
+          bgcolor: "rgba(247, 247, 248, 0.92)",
           border: (t) => `1px solid ${t.vars.palette.divider}`,
           boxShadow: "0 8px 24px rgba(0, 0, 0, 0.12)",
           ...theme.applyStyles("dark", {
-            bgcolor: "rgba(44, 44, 46, 0.88)",
+            bgcolor: "rgba(44, 44, 46, 0.94)",
             boxShadow: "0 10px 28px rgba(0, 0, 0, 0.35)",
           }),
           /** Remove the synthetic tap delay so the first tap navigates immediately. */
