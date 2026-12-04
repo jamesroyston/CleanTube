@@ -69,36 +69,44 @@ export function MobileBottomNav() {
         showLabels
         sx={{
           pointerEvents: "auto",
+          /** Hug the three labels instead of stretching across the screen. */
+          "&&": {
+            width: "max-content",
+            maxWidth: "calc(100% - 72px)",
+            marginLeft: "auto",
+            marginRight: "auto",
+          },
           height: BOTTOM_NAV_HEIGHT_PX,
           px: 0.5,
           borderRadius: 999,
-          bgcolor: "rgba(247, 247, 248, 0.62)",
+          bgcolor: "rgba(247, 247, 248, 0.78)",
           backdropFilter: "blur(18px) saturate(1.4)",
           WebkitBackdropFilter: "blur(18px) saturate(1.4)",
           border: (t) => `1px solid ${t.vars.palette.divider}`,
           boxShadow: "0 8px 24px rgba(0, 0, 0, 0.12)",
           ...theme.applyStyles("dark", {
-            bgcolor: "rgba(30, 30, 34, 0.55)",
+            bgcolor: "rgba(44, 44, 46, 0.88)",
             boxShadow: "0 10px 28px rgba(0, 0, 0, 0.35)",
-            "& .MuiBottomNavigationAction-root.Mui-selected": {
-              bgcolor: "rgba(255, 255, 255, 0.28)",
-            },
           }),
           /** Remove the synthetic tap delay so the first tap navigates immediately. */
           "& .MuiButtonBase-root": { touchAction: "manipulation" },
           "& .MuiBottomNavigationAction-root": {
-            minWidth: 0,
+            flex: "0 0 auto",
+            minWidth: 76,
             maxWidth: "none",
-            flex: 1,
             mx: 0.25,
             my: 0.5,
-            px: 0.5,
+            px: 1.25,
             borderRadius: 999,
             color: "text.secondary",
-            "&.Mui-selected": {
-              color: "text.primary",
-              bgcolor: "rgba(0, 0, 0, 0.12)",
-            },
+          },
+          "&& .MuiBottomNavigationAction-root.Mui-selected": {
+            color: "#1C1C1E",
+            bgcolor: "#D1D1D6",
+            ...theme.applyStyles("dark", {
+              color: "#F2F2F4",
+              bgcolor: "#636366",
+            }),
           },
         }}
         onChange={(_, next) => {

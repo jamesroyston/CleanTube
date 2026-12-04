@@ -63,9 +63,6 @@ export function BootSplash() {
         />
       </svg>
       <div className="ct-boot-word">CleanTube</div>
-      <div className="ct-boot-track" aria-hidden="true">
-        <div className="ct-boot-bar" />
-      </div>
     </div>
   );
 }

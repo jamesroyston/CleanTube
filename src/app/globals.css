@@ -141,64 +141,11 @@ html[data-theme="light"] #ct-boot {
   height: 72px;
 }
 
-.ct-boot-mark .ct-wave {
-  animation: ct-boot-wave 1.6s ease-in-out infinite;
-}
-
-.ct-boot-mark .ct-wave-delay {
-  animation: ct-boot-wave 1.6s ease-in-out 0.2s infinite;
-}
-
 .ct-boot-word {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   font-size: 1.05rem;
   font-weight: 600;
   letter-spacing: -0.02em;
-}
-
-.ct-boot-track {
-  width: 112px;
-  height: 2px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: rgba(232, 232, 234, 0.16);
-}
-
-html[data-theme="light"] .ct-boot-track {
-  background: rgba(28, 28, 30, 0.12);
-}
-
-.ct-boot-bar {
-  width: 40%;
-  height: 100%;
-  border-radius: inherit;
-  background: #ff453a;
-  animation: ct-boot-bar 1.05s ease-in-out infinite;
-}
-
-html[data-theme="light"] .ct-boot-bar {
-  background: #ff3b30;
-}
-
-@keyframes ct-boot-wave {
-  0%,
-  100% {
-    transform: translateX(0);
-    opacity: 0.45;
-  }
-  50% {
-    transform: translateX(3px);
-    opacity: 1;
-  }
-}
-
-@keyframes ct-boot-bar {
-  0% {
-    transform: translateX(-130%);
-  }
-  100% {
-    transform: translateX(320%);
-  }
 }
 
 @keyframes ct-boot-failsafe {
@@ -211,17 +158,6 @@ html[data-theme="light"] .ct-boot-bar {
 @media (prefers-reduced-motion: reduce) {
   #ct-boot {
     animation-delay: 1.2s;
-  }
-
-  .ct-boot-mark .ct-wave,
-  .ct-boot-mark .ct-wave-delay,
-  .ct-boot-bar {
-    animation: none;
-  }
-
-  .ct-boot-bar {
-    width: 100%;
-    transform: none;
   }
 }
 
