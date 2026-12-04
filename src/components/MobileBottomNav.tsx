@@ -1,8 +1,7 @@
 "use client";
 
-import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
-import SearchIcon from "@mui/icons-material/Search";
+import SubscriptionsOutlinedIcon from "@mui/icons-material/SubscriptionsOutlined";
 import VideoLibraryOutlinedIcon from "@mui/icons-material/VideoLibraryOutlined";
 import AppBar from "@mui/material/AppBar";
 import BottomNavigation from "@mui/material/BottomNavigation";
@@ -20,7 +19,7 @@ import { bottomNavValueFromPathname } from "@/lib/mobileNavRoutes";
 import { stopActiveWatchPlayer } from "@/lib/watchPlayerLifecycle";
 import { tintedGlassSx } from "@/theme/glass";
 
-const PREFETCH_ROUTES = ["/", "/library", "/account", "/history", "/watch-later"] as const;
+const PREFETCH_ROUTES = ["/", "/subscriptions", "/library", "/history", "/watch-later"] as const;
 
 type MobileBottomNavProps = {
   /**
@@ -35,7 +34,7 @@ export function MobileBottomNav({ inFlow = false }: MobileBottomNavProps) {
   const compact = useCompactViewport();
   const pathname = usePathname();
   const router = useRouter();
-  const { openSearchOverlay, searchOverlayOpen } = useSearchOverlay();
+  const { searchOverlayOpen } = useSearchOverlay();
   const value = bottomNavValueFromPathname(pathname);
 
   useEffect(() => {
@@ -76,23 +75,19 @@ export function MobileBottomNav({ inFlow = false }: MobileBottomNavProps) {
           "& .MuiButtonBase-root": { touchAction: "manipulation" },
         }}
         onChange={(_, next) => {
-          if (next === "search") {
-            openSearchOverlay();
-            return;
-          }
           if (next === "home") {
             stopActiveWatchPlayer();
             navigateAppPath(router, "/", pathname);
             return;
           }
+          if (next === "subscriptions") {
+            stopActiveWatchPlayer();
+            navigateAppPath(router, "/subscriptions", pathname);
+            return;
+          }
           if (next === "library") {
             stopActiveWatchPlayer();
             navigateAppPath(router, "/library", pathname);
-            return;
-          }
-          if (next === "account" && !pathname.startsWith("/auth")) {
-            stopActiveWatchPlayer();
-            navigateAppPath(router, "/account", pathname);
           }
         }}
       >
@@ -102,19 +97,14 @@ export function MobileBottomNav({ inFlow = false }: MobileBottomNavProps) {
           icon={<HomeOutlinedIcon />}
         />
         <BottomNavigationAction
+          label="Subscriptions"
+          value="subscriptions"
+          icon={<SubscriptionsOutlinedIcon />}
+        />
+        <BottomNavigationAction
           label="Library"
           value="library"
           icon={<VideoLibraryOutlinedIcon />}
-        />
-        <BottomNavigationAction
-          label="Search"
-          value="search"
-          icon={<SearchIcon />}
-        />
-        <BottomNavigationAction
-          label="Account"
-          value="account"
-          icon={<AccountCircleOutlinedIcon />}
         />
       </BottomNavigation>
     </AppBar>

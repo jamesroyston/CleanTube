@@ -2,6 +2,7 @@
 
 import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined";
 import SearchIcon from "@mui/icons-material/Search";
+import SubscriptionsOutlinedIcon from "@mui/icons-material/SubscriptionsOutlined";
 import VideoLibraryOutlinedIcon from "@mui/icons-material/VideoLibraryOutlined";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
@@ -115,6 +116,21 @@ export function LandscapeNavRail() {
             sx={RAIL_BUTTON_SX}
           >
             <CleanTubeLogo size={28} />
+          </IconButton>
+        </Tooltip>
+
+        <Tooltip title="Subscriptions" placement="left">
+          <IconButton
+            aria-label="Subscriptions"
+            aria-current={active === "subscriptions" ? "page" : undefined}
+            color={active === "subscriptions" ? "primary" : "default"}
+            onClick={() => {
+              stopActiveWatchPlayer();
+              navigateAppPath(router, "/subscriptions", pathname);
+            }}
+            sx={RAIL_BUTTON_SX}
+          >
+            <SubscriptionsOutlinedIcon />
           </IconButton>
         </Tooltip>
 

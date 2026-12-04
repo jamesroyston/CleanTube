@@ -3,6 +3,9 @@ export function bottomNavValueFromPathname(pathname: string): string | false {
   if (pathname === "/" || pathname.startsWith("/channel/")) {
     return "home";
   }
+  if (pathname === "/subscriptions") {
+    return "subscriptions";
+  }
   if (
     pathname === "/library" ||
     pathname.startsWith("/library/") ||
@@ -10,13 +13,6 @@ export function bottomNavValueFromPathname(pathname: string): string | false {
     pathname === "/watch-later"
   ) {
     return "library";
-  }
-  if (
-    pathname === "/account" ||
-    pathname === "/settings" ||
-    pathname.startsWith("/auth")
-  ) {
-    return "account";
   }
   return false;
 }

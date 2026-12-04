@@ -22,6 +22,7 @@ export function isAppShellExperience(): boolean {
 export function isAppRootPath(pathname: string): boolean {
   if (pathname === "/") return true;
   if (pathname === "/library" || pathname.startsWith("/library/")) return true;
+  if (pathname === "/subscriptions") return true;
   if (pathname === "/history" || pathname === "/watch-later") return true;
   if (pathname === "/account" || pathname === "/settings") return true;
   if (pathname.startsWith("/auth")) return true;

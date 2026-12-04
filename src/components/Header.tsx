@@ -1,6 +1,7 @@
 "use client";
 
 import SearchIcon from "@mui/icons-material/Search";
+import IconButton from "@mui/material/IconButton";
 import AppBar from "@mui/material/AppBar";
 import Box from "@mui/material/Box";
 import InputAdornment from "@mui/material/InputAdornment";
@@ -281,18 +282,19 @@ export const Header = forwardRef<HTMLDivElement, HeaderProps>(
         sx={{
           display: "inline-flex",
           alignItems: "center",
-          gap: compactSearch ? 0 : 1,
+          gap: 0.75,
           color: "text.primary",
           textDecoration: "none",
           flexShrink: 0,
+          minWidth: 0,
         }}
       >
-        <CleanTubeLogo size={30} />
+        <CleanTubeLogo size={showBottomNav ? 22 : 26} />
         <Typography
           variant="h6"
           sx={{
-            display: compactSearch ? "none" : "block",
             fontWeight: 600,
+            fontSize: showBottomNav ? "1rem" : "1.0625rem",
             letterSpacing: "-0.02em",
             whiteSpace: "nowrap",
           }}
@@ -360,10 +362,10 @@ export const Header = forwardRef<HTMLDivElement, HeaderProps>(
             sx={{
               alignItems: "center",
               flexWrap: "nowrap",
-              gap: compactSearch ? 0.75 : 2,
-              py: { xs: 0.75, sm: 1 },
+              gap: compactSearch ? 0.5 : 1.5,
+              py: { xs: 0.25, sm: 0.5 },
               px: { xs: 1, sm: 2 },
-              minHeight: { xs: 56, sm: 64 },
+              minHeight: { xs: 44, sm: 52 },
               display: "flex",
               ...(showBottomNav
                 ? { justifyContent: "flex-start" }
@@ -371,6 +373,7 @@ export const Header = forwardRef<HTMLDivElement, HeaderProps>(
             }}
           >
             {showBottomNav ? (
+              <>
               <Box
                 sx={{
                   display: "flex",
@@ -386,6 +389,17 @@ export const Header = forwardRef<HTMLDivElement, HeaderProps>(
                 ) : null}
                 {logoLink}
               </Box>
+              <IconButton
+                aria-label="Search"
+                aria-haspopup="dialog"
+                aria-expanded={searchOverlayOpen}
+                onClick={openSearchOverlay}
+                sx={{ color: "text.primary" }}
+              >
+                <SearchIcon />
+              </IconButton>
+              <AccountMenu />
+              </>
             ) : (
               <>
                 <Box
