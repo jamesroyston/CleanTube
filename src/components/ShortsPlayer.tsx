@@ -19,6 +19,10 @@ import { createPortal } from "react-dom";
 import type { ChannelPageApiResponse } from "@/app/api/channel/[id]/route";
 import { useWatchBackTarget } from "@/hooks/useWatchBackTarget";
 import { shouldReplaceWatchBackNavigation } from "@/lib/appShellNavigation";
+import {
+  registerWatchPlayerStop,
+  stopActiveWatchPlayer,
+} from "@/lib/watchPlayerLifecycle";
 import { readFetchJson } from "@/lib/fetchJson";
 import {
   CT_SAFE_BOTTOM,
@@ -118,6 +122,79 @@ function embedSrc(videoId: string, origin: string): string {
 
 function postToFrame(frame: HTMLIFrameElement, payload: unknown) {
   frame.contentWindow?.postMessage(JSON.stringify(payload), "*");
+}
+
+/** iOS keeps audio after a YouTube iframe is removed unless it is stopped and blanked first. */
+function silenceYoutubeFrame(frame: HTMLIFrameElement | null) {
+  if (!frame) return;
+  for (const func of ["pauseVideo", "mute", "stopVideo"]) {
+    postToFrame(frame, {
+      event: "command",
+      func,
+      args: [],
+      channel: "widget",
+    });
+  }
+  frame.src = "about:blank";
+}
+
+function ShortsEmbed({
+  videoId,
+  origin,
+  title,
+}: {
+  videoId: string;
+  origin: string;
+  title: string;
+}) {
+  const frameRef = useRef<HTMLIFrameElement | null>(null);
+
+  useEffect(() => {
+    const stop = () => silenceYoutubeFrame(frameRef.current);
+    const unregister = registerWatchPlayerStop(stop);
+    window.addEventListener("pagehide", stop);
+    return () => {
+      window.removeEventListener("pagehide", stop);
+      unregister();
+      stop();
+    };
+  }, []);
+
+  return (
+    <Box
+      component="iframe"
+      title={title}
+      src={embedSrc(videoId, origin)}
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+      allowFullScreen
+      ref={frameRef}
+      onLoad={(event) => {
+        const frame = event.currentTarget;
+        const command = (func: string, args: unknown[] = []) =>
+          postToFrame(frame, {
+            event: "command",
+            func,
+            args,
+            id: videoId,
+            channel: "widget",
+          });
+        postToFrame(frame, {
+          event: "listening",
+          id: videoId,
+          channel: "widget",
+        });
+        command("playVideo");
+        command("unMute");
+        command("setVolume", [100]);
+      }}
+      sx={{
+        width: "100%",
+        height: "100%",
+        border: 0,
+        bgcolor: "#000",
+      }}
+    />
+  );
 }
 
 export function ShortsPlayer({
@@ -466,37 +543,10 @@ export function ShortsPlayer({
               }}
             >
               {index === active ? (
-                <Box
-                  component="iframe"
+                <ShortsEmbed
+                  videoId={item.id}
+                  origin={embedOrigin}
                   title={item.title}
-                  src={embedSrc(item.id, embedOrigin)}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  allowFullScreen
-                  onLoad={(event) => {
-                    const frame = event.currentTarget;
-                    const command = (func: string, args: unknown[] = []) =>
-                      postToFrame(frame, {
-                        event: "command",
-                        func,
-                        args,
-                        id: item.id,
-                        channel: "widget",
-                      });
-                    postToFrame(frame, {
-                      event: "listening",
-                      id: item.id,
-                      channel: "widget",
-                    });
-                    command("playVideo");
-                    command("unMute");
-                    command("setVolume", [100]);
-                  }}
-                  sx={{
-                    width: "100%",
-                    height: "100%",
-                    border: 0,
-                    bgcolor: "#000",
-                  }}
                 />
               ) : (
                 <Box
@@ -527,6 +577,7 @@ export function ShortsPlayer({
                   <Typography
                     component={Link}
                     href={`/channel/${encodeURIComponent(item.channelId)}`}
+                    onClick={() => stopActiveWatchPlayer()}
                     sx={{
                       display: "inline-block",
                       mt: 0.5,
@@ -553,6 +604,7 @@ export function ShortsPlayer({
           href={backHref}
           replace={replaceBack}
           aria-label={backLabel}
+          onClick={() => stopActiveWatchPlayer()}
           sx={{
             position: "absolute",
             top: 8,
