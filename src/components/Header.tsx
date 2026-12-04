@@ -482,12 +482,19 @@ export const Header = forwardRef<HTMLDivElement, HeaderProps>(
      * header (close + field + cancel). Hide the logo-only browse bar while open so we
      * do not stack two top chrome rows or fight the safe area.
      */
+    /**
+     * Phone watch is the sheet. Leaving this bar mounted keeps the back arrow
+     * and logo on screen above an empty content well, which reads as the old
+     * page sitting under the sheet.
+     */
+    const hideBrowseHeaderForWatch =
+      showBottomNav && pathname.startsWith("/watch/");
     const hideBrowseHeaderForSearch =
       showBottomNav && searchOverlayOpen;
 
     return (
       <>
-        {hideBrowseHeaderForSearch ? null : appBar}
+        {hideBrowseHeaderForSearch || hideBrowseHeaderForWatch ? null : appBar}
 
         <SearchOverlay
           open={searchOverlayOpen}

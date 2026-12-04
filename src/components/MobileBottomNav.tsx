@@ -43,7 +43,7 @@ export function MobileBottomNav({ inFlow = false }: MobileBottomNavProps) {
     }
   }, [router]);
 
-  if (!compact || searchOverlayOpen) return null;
+  if (!compact || searchOverlayOpen || pathname.startsWith("/watch/")) return null;
 
   return (
     <AppBar
