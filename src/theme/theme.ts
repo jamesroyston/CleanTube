@@ -96,6 +96,11 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
           },
         }),
       },
+      MuiButtonBase: {
+        defaultProps: {
+          disableRipple: true,
+        },
+      },
       MuiButton: {
         defaultProps: {
           disableElevation: true,
@@ -106,6 +111,7 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
             paddingInline: 16,
             minHeight: 44,
             boxShadow: "none",
+            "&:active": { opacity: 0.72 },
           },
           sizeSmall: {
             minHeight: 32,
@@ -113,6 +119,15 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
             paddingInline: 12,
             fontSize: "0.9375rem",
           },
+          outlined: ({ theme }) => ({
+            borderColor: "transparent",
+            backgroundColor: theme.vars.palette.fill,
+            color: theme.vars.palette.primary.main,
+            "&:hover": {
+              borderColor: "transparent",
+              backgroundColor: theme.vars.palette.action.hover,
+            },
+          }),
         },
       },
       MuiTypography: {
@@ -230,14 +245,196 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
           }),
         },
       },
+      MuiInputLabel: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            position: "static",
+            transform: "none",
+            transition: "none",
+            display: "block",
+            maxWidth: "100%",
+            marginBottom: 6,
+            fontSize: "0.8125rem",
+            lineHeight: 1.3,
+            fontWeight: 400,
+            color: theme.vars.palette.text.secondary,
+            pointerEvents: "auto",
+            "&.Mui-focused, &.MuiInputLabel-shrink, &.MuiInputLabel-outlined": {
+              transform: "none",
+              color: theme.vars.palette.text.secondary,
+            },
+            "&.Mui-error": {
+              color: theme.vars.palette.error.main,
+            },
+          }),
+        },
+      },
+      MuiFormHelperText: {
+        styleOverrides: {
+          root: {
+            marginLeft: 2,
+            marginRight: 2,
+            marginTop: 6,
+            fontSize: "0.75rem",
+          },
+        },
+      },
       MuiOutlinedInput: {
         styleOverrides: {
           root: ({ theme }) => ({
             borderRadius: 10,
             backgroundColor: theme.vars.palette.fill,
+            minHeight: 44,
+            "& .MuiOutlinedInput-notchedOutline": {
+              borderColor: "transparent",
+              borderWidth: 0,
+            },
+            "&:hover .MuiOutlinedInput-notchedOutline": {
+              borderColor: "transparent",
+            },
+            "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
+              borderColor: "transparent",
+              borderWidth: 0,
+            },
+            "&.Mui-focused": {
+              outline: `2px solid ${theme.vars.palette.primary.main}`,
+              outlineOffset: 1,
+            },
+            "&.Mui-error": {
+              outline: `2px solid ${theme.vars.palette.error.main}`,
+              outlineOffset: 1,
+            },
+            "& .MuiOutlinedInput-input": {
+              fontSize: "1.0625rem",
+              paddingTop: 12,
+              paddingBottom: 12,
+            },
+            "& .MuiOutlinedInput-input::placeholder": {
+              color: theme.vars.palette.text.secondary,
+              opacity: 1,
+            },
+            "&.MuiInputBase-sizeSmall": {
+              minHeight: 36,
+              "& .MuiOutlinedInput-input": {
+                fontSize: "1rem",
+                paddingTop: 8,
+                paddingBottom: 8,
+              },
+            },
           }),
           notchedOutline: {
-            borderColor: "transparent",
+            border: "none",
+            "& legend": {
+              display: "none",
+            },
+          },
+        },
+      },
+      MuiSelect: {
+        styleOverrides: {
+          select: {
+            minHeight: "unset",
+          },
+          icon: ({ theme }) => ({
+            color: theme.vars.palette.text.secondary,
+          }),
+        },
+      },
+      MuiCheckbox: {
+        defaultProps: {
+          disableRipple: true,
+          color: "primary",
+        },
+      },
+      MuiTabs: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            minHeight: 36,
+            backgroundColor: theme.vars.palette.fill,
+            borderRadius: 10,
+            padding: 2,
+          }),
+          indicator: {
+            display: "none",
+          },
+        },
+      },
+      MuiTab: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            minHeight: 32,
+            borderRadius: 8,
+            textTransform: "none",
+            fontSize: "0.9375rem",
+            fontWeight: 500,
+            color: theme.vars.palette.text.primary,
+            "&.Mui-selected": {
+              backgroundColor: theme.vars.palette.background.paper,
+              color: theme.vars.palette.text.primary,
+              fontWeight: 600,
+            },
+          }),
+        },
+      },
+      MuiMenu: {
+        styleOverrides: {
+          paper: ({ theme }) => ({
+            borderRadius: 14,
+            backgroundColor: theme.vars.palette.background.paper,
+            backgroundImage: "none",
+            boxShadow: "none",
+            border: `1px solid ${theme.vars.palette.divider}`,
+          }),
+          list: {
+            paddingTop: 4,
+            paddingBottom: 4,
+          },
+        },
+      },
+      MuiMenuItem: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            minHeight: 44,
+            fontSize: "1.0625rem",
+            "&.Mui-selected": {
+              backgroundColor: theme.vars.palette.action.selected,
+            },
+          }),
+        },
+      },
+      MuiAlert: {
+        styleOverrides: {
+          root: {
+            borderRadius: 12,
+            alignItems: "center",
+            fontSize: "0.9375rem",
+          },
+          outlined: ({ theme }) => ({
+            borderColor: theme.vars.palette.divider,
+            backgroundColor: theme.vars.palette.background.paper,
+          }),
+        },
+      },
+      MuiPaginationItem: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            borderRadius: 8,
+            fontWeight: 500,
+            "&.Mui-selected": {
+              backgroundColor: theme.vars.palette.primary.main,
+              color: theme.vars.palette.primary.contrastText,
+            },
+          }),
+        },
+      },
+      MuiSnackbarContent: {
+        styleOverrides: {
+          root: {
+            borderRadius: 14,
+            backgroundImage: "none",
+            backgroundColor: "rgba(28, 28, 30, 0.92)",
+            backdropFilter: TINTED_GLASS_BLUR,
+            WebkitBackdropFilter: TINTED_GLASS_BLUR,
           },
         },
       },
