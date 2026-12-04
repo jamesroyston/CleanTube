@@ -129,10 +129,13 @@ export function AccountPageClient() {
                 void signOutUser();
               }}
             >
-              <ListItemIcon>
+              <ListItemIcon sx={{ color: "error.main" }}>
                 <LogoutOutlinedIcon />
               </ListItemIcon>
-              <ListItemText primary="Sign out" />
+              <ListItemText
+                primary="Sign out"
+                sx={{ "& .MuiListItemText-primary": { color: "error.main" } }}
+              />
             </ListItemButton>
           </>
         ) : (

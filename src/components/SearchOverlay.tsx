@@ -22,6 +22,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import { useCloudLibrary } from "@/context/CloudLibraryContext";
 import type { SearchSortMode } from "@/lib/uploadedAtSort";
+import { tintedGlassSx } from "@/theme/glass";
 
 export type SearchOverlayProps = {
   open: boolean;
@@ -234,7 +235,7 @@ export function SearchOverlay({
           position: "sticky",
           top: 0,
           zIndex: 2,
-          bgcolor: "background.paper",
+          ...tintedGlassSx,
         }}
       >
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>

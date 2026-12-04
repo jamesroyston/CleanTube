@@ -37,7 +37,7 @@ export function MobilePageHeader({
       >
         <ArrowBackIcon />
       </IconButton>
-      <Typography variant="h5" component="h1" sx={{ fontWeight: 800 }}>
+      <Typography variant="h5" component="h1" sx={{ fontWeight: 600 }}>
         {title}
       </Typography>
     </Box>

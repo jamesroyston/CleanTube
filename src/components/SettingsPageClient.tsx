@@ -47,8 +47,10 @@ export function SettingsPageClient() {
     >
       <MobilePageHeader title="Settings" backHref="/account" backLabel="Back to account" />
 
+      <ListSubheader disableSticky component="div" sx={{ px: 2 }}>
+        Appearance
+      </ListSubheader>
       <List component={Paper} variant="outlined" disablePadding sx={{ mb: 3 }}>
-        <ListSubheader disableSticky>Appearance</ListSubheader>
         <ListItemButton onClick={toggleMode}>
           <ListItemIcon>
             {mode === "dark" ? (
@@ -63,10 +65,10 @@ export function SettingsPageClient() {
         </ListItemButton>
       </List>
 
+      <ListSubheader disableSticky component="div" sx={{ px: 2 }}>
+        Watch page
+      </ListSubheader>
       <Paper variant="outlined" sx={{ mb: 3, overflow: "hidden" }}>
-        <ListSubheader disableSticky sx={{ bgcolor: "transparent" }}>
-          Watch page
-        </ListSubheader>
         <List disablePadding>
           <ListItem sx={{ px: 2, py: 1.5, alignItems: "flex-start" }}>
             <FormControlLabel
@@ -165,8 +167,10 @@ export function SettingsPageClient() {
 
       <LogoConceptsPreview />
 
+      <ListSubheader disableSticky component="div" sx={{ px: 2 }}>
+        App
+      </ListSubheader>
       <List component={Paper} variant="outlined" disablePadding sx={{ mb: 3 }}>
-        <ListSubheader disableSticky>App</ListSubheader>
         <PwaInstallButton />
       </List>
 

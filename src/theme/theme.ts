@@ -149,9 +149,25 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
       MuiListItemButton: {
         styleOverrides: {
           root: ({ theme }) => ({
+            minHeight: 44,
             "&.Mui-selected": {
               backgroundColor: theme.vars.palette.action.selected,
             },
+          }),
+        },
+      },
+      MuiListItemIcon: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            color: theme.vars.palette.text.secondary,
+            minWidth: 40,
+          }),
+        },
+      },
+      MuiDivider: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            borderColor: theme.vars.palette.divider,
           }),
         },
       },
@@ -222,6 +238,11 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
             backgroundImage: "none",
             boxShadow: "none",
           },
+          outlined: ({ theme }) => ({
+            borderRadius: 12,
+            borderColor: theme.vars.palette.divider,
+            backgroundColor: theme.vars.palette.background.paper,
+          }),
         },
       },
       MuiCard: {
@@ -435,6 +456,65 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
             backgroundColor: "rgba(28, 28, 30, 0.92)",
             backdropFilter: TINTED_GLASS_BLUR,
             WebkitBackdropFilter: TINTED_GLASS_BLUR,
+          },
+        },
+      },
+      MuiButtonGroup: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            backgroundColor: theme.vars.palette.fill,
+            borderRadius: 10,
+            padding: 2,
+            "& .MuiButtonGroup-grouped": {
+              border: 0,
+              minHeight: 32,
+            },
+            "& .MuiButton-outlined": {
+              backgroundColor: "transparent",
+              borderColor: "transparent",
+              color: theme.vars.palette.text.primary,
+            },
+            "& .MuiButton-contained": {
+              borderRadius: 8,
+            },
+          }),
+        },
+      },
+      MuiLinearProgress: {
+        styleOverrides: {
+          root: {
+            height: 2,
+            backgroundColor: "transparent",
+          },
+          bar: ({ theme }) => ({
+            backgroundColor: theme.vars.palette.primary.main,
+          }),
+        },
+      },
+      MuiTooltip: {
+        styleOverrides: {
+          tooltip: ({ theme }) => ({
+            borderRadius: 8,
+            backgroundColor: theme.vars.palette.background.paper,
+            color: theme.vars.palette.text.primary,
+            border: `1px solid ${theme.vars.palette.divider}`,
+            boxShadow: "none",
+            fontSize: "0.8125rem",
+            fontWeight: 500,
+            padding: "6px 10px",
+          }),
+        },
+      },
+      MuiSkeleton: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            backgroundColor: theme.vars.palette.fill,
+          }),
+          rectangular: {
+            borderRadius: 12,
+          },
+          rounded: {
+            borderRadius: 10,
           },
         },
       },

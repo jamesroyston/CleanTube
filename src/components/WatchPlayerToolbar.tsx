@@ -69,7 +69,7 @@ export function WatchPlayerToolbar({
   }, [playerApiReady, syncFromPlayer]);
 
   return (
-    <Paper variant="outlined" sx={{ mt: 1, borderRadius: 2 }}>
+    <Paper variant="outlined" sx={{ mt: 1, borderRadius: "12px" }}>
       <Stack
         direction="row"
         flexWrap="wrap"
