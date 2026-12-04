@@ -3,9 +3,9 @@
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import SubscriptionsOutlinedIcon from "@mui/icons-material/SubscriptionsOutlined";
 import VideoLibraryOutlinedIcon from "@mui/icons-material/VideoLibraryOutlined";
-import AppBar from "@mui/material/AppBar";
 import BottomNavigation from "@mui/material/BottomNavigation";
 import BottomNavigationAction from "@mui/material/BottomNavigationAction";
+import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -13,11 +13,13 @@ import { useEffect } from "react";
 import { useSearchOverlay } from "@/context/SearchOverlayContext";
 import { useCompactViewport } from "@/hooks/useCompactViewport";
 import { navigateAppPath } from "@/lib/appShellNavigation";
-import { BOTTOM_NAV_HEIGHT_PX } from "@/lib/compactLayout";
+import {
+  BOTTOM_NAV_FLOAT_GAP_PX,
+  BOTTOM_NAV_HEIGHT_PX,
+} from "@/lib/compactLayout";
 import { CT_SAFE_BOTTOM, MOBILE_LANDSCAPE } from "@/lib/mobileLandscape";
 import { bottomNavValueFromPathname } from "@/lib/mobileNavRoutes";
 import { stopActiveWatchPlayer } from "@/lib/watchPlayerLifecycle";
-import { tintedGlassSx } from "@/theme/glass";
 
 const PREFETCH_ROUTES = ["/", "/subscriptions", "/library", "/history", "/watch-later"] as const;
 
@@ -46,20 +48,20 @@ export function MobileBottomNav({ inFlow = false }: MobileBottomNavProps) {
   if (!compact || searchOverlayOpen || pathname.startsWith("/watch/")) return null;
 
   return (
-    <AppBar
-      position={inFlow ? "static" : "fixed"}
-      color="default"
-      elevation={0}
+    <Box
+      component="nav"
+      aria-label="Primary"
+      data-mobile-chrome
       sx={{
         ...(inFlow
-          ? { flexShrink: 0 }
-          : { top: "auto", bottom: 0, left: 0, right: 0 }),
-        ...tintedGlassSx,
-        borderBottom: "none",
-        borderTop: (t) => `1px solid ${t.vars.palette.divider}`,
+          ? { position: "static", flexShrink: 0 }
+          : { position: "fixed", left: 0, right: 0, bottom: 0 }),
         zIndex: theme.zIndex.drawer,
-        pb: CT_SAFE_BOTTOM,
+        px: 2,
+        pt: `${BOTTOM_NAV_FLOAT_GAP_PX}px`,
+        pb: `calc(${CT_SAFE_BOTTOM} + ${BOTTOM_NAV_FLOAT_GAP_PX}px)`,
         boxSizing: "border-box",
+        pointerEvents: "none",
         /** Landscape moves nav to the right-edge rail. */
         [MOBILE_LANDSCAPE]: { display: "none" },
       }}
@@ -68,11 +70,32 @@ export function MobileBottomNav({ inFlow = false }: MobileBottomNavProps) {
         value={value}
         showLabels
         sx={{
+          pointerEvents: "auto",
           height: BOTTOM_NAV_HEIGHT_PX,
-          bgcolor: "transparent",
-          borderTop: "none",
+          px: 0.5,
+          borderRadius: 999,
+          bgcolor: "background.paper",
+          border: (t) => `1px solid ${t.vars.palette.divider}`,
+          boxShadow: "0 8px 24px rgba(0, 0, 0, 0.16)",
+          ...theme.applyStyles("dark", {
+            boxShadow: "0 10px 28px rgba(0, 0, 0, 0.4)",
+          }),
           /** Remove the synthetic tap delay so the first tap navigates immediately. */
           "& .MuiButtonBase-root": { touchAction: "manipulation" },
+          "& .MuiBottomNavigationAction-root": {
+            minWidth: 0,
+            maxWidth: "none",
+            flex: 1,
+            mx: 0.25,
+            my: 0.5,
+            px: 0.5,
+            borderRadius: 999,
+            color: "text.secondary",
+            "&.Mui-selected": {
+              color: "text.primary",
+              bgcolor: "fill",
+            },
+          },
         }}
         onChange={(_, next) => {
           if (next === "home") {
@@ -107,6 +130,6 @@ export function MobileBottomNav({ inFlow = false }: MobileBottomNavProps) {
           icon={<VideoLibraryOutlinedIcon />}
         />
       </BottomNavigation>
-    </AppBar>
+    </Box>
   );
 }

@@ -32,8 +32,16 @@ const RAIL_BUTTON_SX = {
   width: 48,
   height: 48,
   flexShrink: 0,
+  color: "text.secondary",
   /** Remove the synthetic tap delay so the first tap navigates immediately. */
   touchAction: "manipulation",
+} as const;
+
+const RAIL_BUTTON_ACTIVE_SX = {
+  ...RAIL_BUTTON_SX,
+  color: "text.primary",
+  bgcolor: "fill",
+  "&:hover": { bgcolor: "fill" },
 } as const;
 
 /**
@@ -113,7 +121,7 @@ export function LandscapeNavRail() {
             aria-label="Home"
             aria-current={active === "home" ? "page" : undefined}
             onClick={() => stopActiveWatchPlayer()}
-            sx={RAIL_BUTTON_SX}
+            sx={active === "home" ? RAIL_BUTTON_ACTIVE_SX : RAIL_BUTTON_SX}
           >
             <CleanTubeLogo size={28} />
           </IconButton>
@@ -123,12 +131,11 @@ export function LandscapeNavRail() {
           <IconButton
             aria-label="Subscriptions"
             aria-current={active === "subscriptions" ? "page" : undefined}
-            color={active === "subscriptions" ? "primary" : "default"}
             onClick={() => {
               stopActiveWatchPlayer();
               navigateAppPath(router, "/subscriptions", pathname);
             }}
-            sx={RAIL_BUTTON_SX}
+            sx={active === "subscriptions" ? RAIL_BUTTON_ACTIVE_SX : RAIL_BUTTON_SX}
           >
             <SubscriptionsOutlinedIcon />
           </IconButton>
@@ -138,12 +145,11 @@ export function LandscapeNavRail() {
           <IconButton
             aria-label="Library"
             aria-current={active === "library" ? "page" : undefined}
-            color={active === "library" ? "primary" : "default"}
             onClick={() => {
               stopActiveWatchPlayer();
               navigateAppPath(router, "/library", pathname);
             }}
-            sx={RAIL_BUTTON_SX}
+            sx={active === "library" ? RAIL_BUTTON_ACTIVE_SX : RAIL_BUTTON_SX}
           >
             <VideoLibraryOutlinedIcon />
           </IconButton>
@@ -164,13 +170,12 @@ export function LandscapeNavRail() {
           <IconButton
             aria-label="Account"
             aria-current={active === "account" ? "page" : undefined}
-            color={active === "account" ? "primary" : "default"}
             onClick={() => {
               if (pathname.startsWith("/auth")) return;
               stopActiveWatchPlayer();
               navigateAppPath(router, "/account", pathname);
             }}
-            sx={RAIL_BUTTON_SX}
+            sx={active === "account" ? RAIL_BUTTON_ACTIVE_SX : RAIL_BUTTON_SX}
           >
             <AccountCircleOutlinedIcon />
           </IconButton>

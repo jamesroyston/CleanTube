@@ -545,7 +545,7 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
             backgroundColor: "transparent",
           },
           bar: ({ theme }) => ({
-            backgroundColor: theme.vars.palette.primary.main,
+            backgroundColor: theme.vars.palette.text.primary,
           }),
         },
       },
@@ -582,7 +582,7 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
             minWidth: 64,
             color: theme.vars.palette.text.secondary,
             "&.Mui-selected": {
-              color: theme.vars.palette.primary.main,
+              color: theme.vars.palette.text.primary,
             },
           }),
           label: {

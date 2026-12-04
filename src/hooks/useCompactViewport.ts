@@ -20,7 +20,10 @@ import { useState } from "react";
 import useMediaQuery from "@mui/material/useMediaQuery";
 
 import { useCompactLayoutHint } from "@/context/CompactLayoutContext";
-import { BOTTOM_NAV_HEIGHT_PX } from "@/lib/compactLayout";
+import {
+  BOTTOM_NAV_FLOAT_GAP_PX,
+  BOTTOM_NAV_HEIGHT_PX,
+} from "@/lib/compactLayout";
 import {
   mergeCompactLayoutHints,
   readCompactLayoutBootstrapFromDom,
@@ -129,5 +132,5 @@ export function compactMainPaddingBottom(
     return basePaddingPx > 0 ? `${basePaddingPx}px` : undefined;
   }
   const base = basePaddingPx > 0 ? `${basePaddingPx}px + ` : "";
-  return `calc(${base}${BOTTOM_NAV_HEIGHT_PX}px + env(safe-area-inset-bottom, 0px))`;
+  return `calc(${base}${BOTTOM_NAV_HEIGHT_PX}px + ${BOTTOM_NAV_FLOAT_GAP_PX}px + env(safe-area-inset-bottom, 0px))`;
 }

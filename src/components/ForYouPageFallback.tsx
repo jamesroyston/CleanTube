@@ -36,7 +36,7 @@ export function ForYouPageFallback() {
   return (
     <>
       <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 3 }}>
-        <DynamicFeedOutlinedIcon color="primary" />
+        <DynamicFeedOutlinedIcon sx={{ color: "text.primary" }} />
         <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
           For You
         </Typography>

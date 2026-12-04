@@ -301,7 +301,7 @@ export function PullToRefresh({
           height: INDICATOR_SIZE_PX,
           borderRadius: "50%",
           bgcolor: "background.paper",
-          color: "primary.main",
+          color: "text.primary",
           boxShadow: "0 1px 4px rgba(0, 0, 0, 0.25)",
           display: "flex",
           alignItems: "center",

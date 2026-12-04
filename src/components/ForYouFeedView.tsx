@@ -161,12 +161,16 @@ export function ForYouFeedView({
       }
     >
       <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 3 }}>
-        <DynamicFeedOutlinedIcon color="primary" />
+        <DynamicFeedOutlinedIcon sx={{ color: "text.primary" }} />
         <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
           For You
         </Typography>
         {isRefreshing ? (
-          <CircularProgress size={16} sx={{ ml: 0.5 }} aria-label="Updating recommendations" />
+          <CircularProgress
+            size={16}
+            sx={{ ml: 0.5, color: "text.primary" }}
+            aria-label="Updating recommendations"
+          />
         ) : null}
       </Stack>
 
