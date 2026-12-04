@@ -18,7 +18,7 @@ A video is a short when `kind` is `"short"` or `durationFormatted` is the legacy
 
 Playback is a YouTube embed in a 9:16 frame with `autoplay=1` and no mute flag. The player also sends play, unmute, and full volume when the iframe loads. Reaching the end of a short does not advance; the viewer swipes. CleanTube does not download streams. Shorts do not write Continue Watching.
 
-The browse app bar is hidden on `/shorts/` and on the portrait watch page. Portrait watch drops the player below the safe-area inset so it clears the Dynamic Island, puts a back control on the video, and treats a downward swipe on the player, while the page is at the top, as back. The shorts player keeps its picture below the same top and bottom insets.
+The browse app bar is hidden on `/shorts/` and on the portrait watch page. Portrait watch pads the page by at least 59px (or the real safe-area inset when that is larger), because `env(safe-area-inset-top)` is often 0 while the Dynamic Island still covers the top of the screen. A back control sits on the video, and a downward swipe on the player, while the page is at the top, goes back. The shorts player uses the same top floor.
 
 ## Back navigation
 

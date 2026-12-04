@@ -20,7 +20,11 @@ import type { ChannelPageApiResponse } from "@/app/api/channel/[id]/route";
 import { useWatchBackTarget } from "@/hooks/useWatchBackTarget";
 import { shouldReplaceWatchBackNavigation } from "@/lib/appShellNavigation";
 import { readFetchJson } from "@/lib/fetchJson";
-import { CT_SAFE_BOTTOM, CT_SAFE_TOP } from "@/lib/mobileLandscape";
+import {
+  CT_SAFE_BOTTOM,
+  CT_SAFE_TOP,
+  PORTRAIT_ISLAND_TOP,
+} from "@/lib/mobileLandscape";
 import { readForYouShortsQueue, type StoredShort } from "@/lib/shortsQueue";
 import { toVideoSummaries } from "@/lib/serializeVideo";
 import type { ChannelVideosPage } from "@/lib/youtubeTypes";
@@ -425,6 +429,9 @@ export function ShortsPlayer({
           position: "absolute",
           top: CT_SAFE_TOP,
           bottom: CT_SAFE_BOTTOM,
+          "@media (max-width: 599.95px) and (orientation: portrait)": {
+            top: PORTRAIT_ISLAND_TOP,
+          },
           left: "50%",
           transform: "translateX(-50%)",
           width: "100%",

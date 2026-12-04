@@ -1,4 +1,4 @@
-import { CT_SAFE_TOP, MOBILE_LANDSCAPE } from "@/lib/mobileLandscape";
+import { MOBILE_LANDSCAPE } from "@/lib/mobileLandscape";
 
 /** Phones in portrait: edge-to-edge video; text/sidebar keep horizontal inset. */
 export const MOBILE_PORTRAIT =
@@ -16,10 +16,6 @@ export const watchPlayerShellSx = {
   overflow: "hidden",
   isolation: "isolate",
   zIndex: 0,
-  /** Portrait: the hidden app bar no longer clears the Dynamic Island. */
-  [MOBILE_PORTRAIT]: {
-    marginTop: CT_SAFE_TOP,
-  },
   [MOBILE_LANDSCAPE]: {
     position: "fixed",
     width: "var(--ct-land-video-w, min(100vw, calc(100dvh * 16 / 9)))",
