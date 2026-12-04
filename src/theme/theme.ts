@@ -256,11 +256,19 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
       MuiAppBar: {
         styleOverrides: {
           root: ({ theme }) => ({
-            backgroundColor: theme.vars.palette.glass,
+            "--AppBar-background": theme.vars.palette.glass,
             color: theme.vars.palette.text.primary,
             backgroundImage: "none",
             boxShadow: "none",
             borderBottom: `1px solid ${theme.vars.palette.divider}`,
+            /**
+             * Dark mode otherwise paints `background.paper` on the bar, which
+             * leaves the status inset a different color from the header.
+             */
+            "&&": {
+              backgroundColor: theme.vars.palette.glass,
+              backgroundImage: "none",
+            },
           }),
         },
       },

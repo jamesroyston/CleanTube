@@ -7,7 +7,11 @@ import { useEffect, useRef } from "react";
 import { resolveWatchBackTarget } from "@/hooks/useWatchBackTarget";
 import { useCompactViewport } from "@/hooks/useCompactViewport";
 import { shouldReplaceWatchBackNavigation } from "@/lib/appShellNavigation";
-import { MOBILE_LANDSCAPE, MOBILE_LANDSCAPE_QUERY } from "@/lib/mobileLandscape";
+import {
+  CT_SAFE_TOP,
+  MOBILE_LANDSCAPE,
+  MOBILE_LANDSCAPE_QUERY,
+} from "@/lib/mobileLandscape";
 import { stopActiveWatchPlayer } from "@/lib/watchPlayerLifecycle";
 
 const SHEET_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
@@ -174,7 +178,7 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
           overflow: "hidden",
           borderTopLeftRadius: 16,
           borderTopRightRadius: 16,
-          bgcolor: "background.default",
+          bgcolor: "glass",
           animation: `ct-sheet-in 0.42s ${SHEET_EASE}`,
           "@keyframes ct-sheet-in": {
             from: { top: "100%" },
@@ -202,8 +206,8 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            bgcolor: "background.default",
-            pt: "calc(env(safe-area-inset-top, 0px) + 8px)",
+            bgcolor: "glass",
+            pt: CT_SAFE_TOP,
             pb: 1,
             touchAction: "none",
             [MOBILE_LANDSCAPE]: { display: "none" },

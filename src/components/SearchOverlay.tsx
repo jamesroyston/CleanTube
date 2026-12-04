@@ -21,6 +21,7 @@ import Typography from "@mui/material/Typography";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import { useCloudLibrary } from "@/context/CloudLibraryContext";
+import { CT_SAFE_TOP } from "@/lib/mobileLandscape";
 import type { SearchSortMode } from "@/lib/uploadedAtSort";
 import { tintedGlassSx } from "@/theme/glass";
 
@@ -197,9 +198,6 @@ export function SearchOverlay({
                   maxHeight: viewportSheet
                     ? `${viewportSheet.height}px`
                     : "100dvh",
-                  ...(mobileExperience
-                    ? { pt: "env(safe-area-inset-top, 0px)" }
-                    : {}),
                 }
               : {
                   mt: { xs: 8, sm: 10 },
@@ -225,7 +223,8 @@ export function SearchOverlay({
         autoComplete="off"
         sx={{
           px: 1.5,
-          py: 1.5,
+          pt: mobileExperience ? `calc(${CT_SAFE_TOP} + 12px)` : 1.5,
+          pb: 1.5,
           borderBottom: 1,
           borderColor: "divider",
           display: "flex",
