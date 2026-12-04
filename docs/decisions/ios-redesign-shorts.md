@@ -38,6 +38,10 @@ Channel and search grids stay denser for shorts (`xs: 6` and up). They sit on th
 - `/shorts/` keeps the same return target and installed-app history rules as `/watch/`.
 - Outlined and text buttons on `main` use the label color (white in dark mode, black in light), not blue. On-video Shorts type stays white in both schemes, because the stage stays black.
 
+## Boot
+
+The first paint is a red bar that runs around the screen edge (`#ct-boot`). It is not a full-screen cover and it does not wait for recommendations. It unmounts when `main` or `[data-boot-ready]` is in the document. The Shorts stage should be a `main`, or set `data-boot-ready` on the player, so the bar does not sit on the reel until the safety timeout. Do not add `data-boot-pending`. Do not cover the reel with a splash.
+
 ## What rebase picks up with no shorts edits
 
 System font, page and card colors, flat cards, the iOS-sized switches, filled fields, the solid app bar, and the watch sheet. Hardcoded white, black, and translucent values inside `ShortsPlayer` and `ShortsCardCaption` do not follow the theme until the swaps above.

@@ -21,7 +21,7 @@ type HomeSearchResultsClientProps = {
 
 function SearchResultsSkeleton() {
   return (
-    <Stack spacing={2} data-boot-pending="">
+    <Stack spacing={2}>
       <Box
         sx={{
           display: "flex",

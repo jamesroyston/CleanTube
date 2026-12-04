@@ -136,7 +136,7 @@ export function WatchPageSkeleton({ videoId }: { videoId: string }) {
   const reserveUpNextColumn = narrowPlayerLayout || upNextVisible;
 
   return (
-    <Box component="main" data-boot-pending="" sx={{ pb: { xs: 4, sm: 6 } }}>
+    <Box component="main" sx={{ pb: { xs: 4, sm: 6 } }}>
       <Container
         maxWidth="lg"
         disableGutters
