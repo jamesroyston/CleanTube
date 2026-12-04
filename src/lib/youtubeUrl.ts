@@ -42,6 +42,11 @@ export function extractVideoIdFromUrl(input: string): string | null {
   return null;
 }
 
+/** True when the input is a YouTube `/shorts/{id}` URL. */
+export function isYoutubeShortsUrl(input: string): boolean {
+  return /\/shorts\/[a-zA-Z0-9_-]{11}(?:[/?#]|$)/i.test(input.trim());
+}
+
 /**
  * Channel route token from a YouTube channel URL.
  * Supports canonical channel ids and handles; custom/user URLs are returned as

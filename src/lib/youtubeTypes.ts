@@ -1,3 +1,13 @@
+export type VideoKind = "video" | "short";
+
+/** True for an explicit short, or the legacy `"SHORT"` duration sentinel. */
+export function isShortVideo(video: {
+  kind?: VideoKind | null;
+  durationFormatted?: string | null;
+}): boolean {
+  return video.kind === "short" || video.durationFormatted === "SHORT";
+}
+
 /**
  * Minimal video shape for search/grid serialization (youtubei.js feed entries, etc.).
  */
@@ -10,6 +20,8 @@ export type VideoLikeForSummary = {
   live: boolean;
   /** Best-effort ordered URLs from the API (plus canonicalized). */
   thumbnailUrls: string[];
+  /** Omitted on older cached payloads; treat those as long-form unless duration is `"SHORT"`. */
+  kind?: VideoKind;
 };
 
 /** @deprecated Legacy URLs may still carry `popular`; API normalizes to latest. */
@@ -27,6 +39,8 @@ export type ChannelDetails = {
   videoCountText?: string;
   viewCountText?: string;
   joinedDateText?: string;
+  /** YouTube exposes a Shorts tab for this channel. */
+  hasShorts?: boolean;
   source: "youtubei.js" | "data-api";
 };
 
@@ -46,6 +60,8 @@ export type ChannelVideosPage = {
   gridPartialLoad?: boolean;
   /** True when some feed items could not be mapped (debug / UX). */
   gridSourceLostItems?: boolean;
+  /** Which channel tab this page was loaded for. Absent means videos. */
+  tab?: "videos" | "shorts";
 };
 
 export type ChannelSearchResult = {

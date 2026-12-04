@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useLayoutEffect } from "react";
 
+import { isImmersivePlayerPath } from "@/lib/appShellNavigation";
 import { isStandalonePwa } from "@/lib/pwaPlatform";
 import {
   claimColdLaunch,
@@ -24,7 +25,7 @@ export function WatchRestoreOnLaunch() {
     if (!claimColdLaunch()) return;
 
     const { pathname, search } = window.location;
-    if (pathname.startsWith("/watch/")) return;
+    if (isImmersivePlayerPath(pathname)) return;
 
     const marker = readActiveWatch();
     if (!marker) return;

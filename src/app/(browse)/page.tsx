@@ -13,6 +13,7 @@ import {
   extractVideoIdFromUrl,
   isLikelyYouTubeUrl,
 } from "@/lib/youtube";
+import { isYoutubeShortsUrl } from "@/lib/youtubeUrl";
 import { extractStartSecondsFromYoutubeInput } from "@/lib/youtubeTime";
 import {
   normalizeResultSortParam,
@@ -53,6 +54,9 @@ async function HomeContent({ searchParams }: PageProps) {
   if (query && isLikelyYouTubeUrl(query)) {
     const fromUrl = extractVideoIdFromUrl(query);
     if (fromUrl) {
+      if (isYoutubeShortsUrl(query)) {
+        redirect(`/shorts/${fromUrl}`);
+      }
       const start = extractStartSecondsFromYoutubeInput(query);
       const qs =
         start != null && start > 0

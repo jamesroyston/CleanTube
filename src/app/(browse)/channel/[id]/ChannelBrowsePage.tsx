@@ -6,7 +6,10 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Container from "@mui/material/Container";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
+import Tab from "@mui/material/Tab";
+import Tabs from "@mui/material/Tabs";
 import Typography from "@mui/material/Typography";
+import Link from "next/link";
 import { useEffect } from "react";
 
 import { ChannelGridEmptyState } from "@/components/ChannelGridEmptyState";
@@ -24,7 +27,16 @@ export type ChannelBrowsePageProps = {
   isRefreshing?: boolean;
   isPageTransitioning?: boolean;
   isPageSynced?: boolean;
+  isTabSynced?: boolean;
+  tab?: "videos" | "shorts";
 };
+
+function channelTabHref(channelId: string, tab: "videos" | "shorts"): string {
+  if (tab === "shorts") {
+    return `/channel/${encodeURIComponent(channelId)}?tab=shorts`;
+  }
+  return `/channel/${encodeURIComponent(channelId)}`;
+}
 
 export function ChannelBrowsePage({
   page,
@@ -32,6 +44,8 @@ export function ChannelBrowsePage({
   isRefreshing = false,
   isPageTransitioning = false,
   isPageSynced = true,
+  isTabSynced = true,
+  tab = "videos",
 }: ChannelBrowsePageProps) {
   useEffect(() => {
     const name = page.channel.title?.trim();
@@ -43,8 +57,10 @@ export function ChannelBrowsePage({
   const currentPage = isPageSynced
     ? Number.parseInt(page.pageToken ?? "1", 10) || 1
     : urlPage;
-  const gridLoading = isRefreshing || isPageTransitioning || !isPageSynced;
-  const paginationDisabled = isPageTransitioning || !isPageSynced;
+  const gridLoading =
+    isRefreshing || isPageTransitioning || !isPageSynced || !isTabSynced;
+  const paginationDisabled = isPageTransitioning || !isPageSynced || !isTabSynced;
+  const showShortsTab = page.channel.hasShorts === true || tab === "shorts";
 
   const metaParts = [
     page.channel.handle,
@@ -111,6 +127,26 @@ export function ChannelBrowsePage({
           </Stack>
         </Paper>
 
+        {showShortsTab ? (
+          <Tabs
+            value={tab}
+            sx={{ mb: 2, borderBottom: 1, borderColor: "divider" }}
+          >
+            <Tab
+              component={Link}
+              href={channelTabHref(page.channel.id, "videos")}
+              value="videos"
+              label="Videos"
+            />
+            <Tab
+              component={Link}
+              href={channelTabHref(page.channel.id, "shorts")}
+              value="shorts"
+              label="Shorts"
+            />
+          </Tabs>
+        ) : null}
+
         <Stack
           direction="row"
           justifyContent="flex-end"
@@ -119,13 +155,18 @@ export function ChannelBrowsePage({
           <ChannelPagination
             channelId={page.channel.id}
             currentPage={currentPage}
-            hasNextPage={isPageSynced ? Boolean(page.nextPageToken) : true}
-            totalPages={isPageSynced ? page.totalPages : undefined}
+            hasNextPage={isPageSynced && isTabSynced ? Boolean(page.nextPageToken) : true}
+            totalPages={isPageSynced && isTabSynced ? page.totalPages : undefined}
             disabled={paginationDisabled}
+            tab={tab}
           />
         </Stack>
 
-        {videos.length === 0 ? (
+        {!isTabSynced ? (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
+            <CircularProgress size={28} aria-label="Loading videos" />
+          </Box>
+        ) : videos.length === 0 ? (
           <ChannelGridEmptyState
             hint={emptyHint === "try_again" ? "try_again" : "likely_empty"}
             partialLoad={page.gridPartialLoad}
@@ -154,7 +195,11 @@ export function ChannelBrowsePage({
               </Box>
             ) : null}
             <Box data-channel-grid-ready={!gridLoading ? true : undefined}>
-              <VideoResultsGrid videos={videos} />
+              <VideoResultsGrid
+                videos={videos}
+                shorts={tab === "shorts"}
+                shortsChannelId={tab === "shorts" ? page.channel.id : undefined}
+              />
             </Box>
           </Box>
         )}
@@ -163,9 +208,10 @@ export function ChannelBrowsePage({
           <ChannelPagination
             channelId={page.channel.id}
             currentPage={currentPage}
-            hasNextPage={isPageSynced ? Boolean(page.nextPageToken) : true}
-            totalPages={isPageSynced ? page.totalPages : undefined}
+            hasNextPage={isPageSynced && isTabSynced ? Boolean(page.nextPageToken) : true}
+            totalPages={isPageSynced && isTabSynced ? page.totalPages : undefined}
             disabled={paginationDisabled}
+            tab={tab}
           />
         </Stack>
       </Container>

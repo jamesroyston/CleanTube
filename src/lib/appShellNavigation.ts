@@ -15,6 +15,11 @@ export function isAppShellExperience(): boolean {
   return isStandalonePwa() || isNativeAppShell();
 }
 
+/** Watch page or the vertical shorts player. */
+export function isImmersivePlayerPath(pathname: string): boolean {
+  return pathname.startsWith("/watch/") || pathname.startsWith("/shorts/");
+}
+
 /**
  * Tab / section roots that should not sit on top of a watch page in the
  * history stack (swipe-back would unexpectedly return to the video).
@@ -48,12 +53,12 @@ export function shouldReplaceAppNavigation(
   const toPathname = pathnameFromHref(toHref);
   if (!toPathname) return false;
 
-  const fromWatch = fromPathname.startsWith("/watch/");
+  const fromPlayer = isImmersivePlayerPath(fromPathname);
   const toRoot = isAppRootPath(toPathname);
   const fromRoot = isAppRootPath(fromPathname);
 
-  // Main pages must not stack on a watch page.
-  if (fromWatch && toRoot) return true;
+  // Main pages must not stack on a watch or shorts page.
+  if (fromPlayer && toRoot) return true;
   // Tab / section switches should not deepen the stack (or create forward entries).
   // Same-path query changes (e.g. `/` ↔ `/?q=`) still push so back can clear search.
   if (fromRoot && toRoot && fromPathname !== toPathname) return true;

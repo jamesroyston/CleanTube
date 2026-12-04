@@ -66,7 +66,11 @@ function startsInScrolledRegion(
 }
 
 function isWatchPath(pathname: string): boolean {
-  return pathname === "/watch" || pathname.startsWith("/watch/");
+  return (
+    pathname === "/watch" ||
+    pathname.startsWith("/watch/") ||
+    pathname.startsWith("/shorts/")
+  );
 }
 
 /**
