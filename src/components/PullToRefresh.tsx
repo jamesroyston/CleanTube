@@ -31,6 +31,11 @@ type Phase = "idle" | "pending" | "pulling" | "refreshing";
 type PullToRefreshProps = {
   onRefresh: () => Promise<unknown> | unknown;
   disabled?: boolean;
+  /**
+   * When false, the pull gesture still starts a refresh, but the page does
+   * not stay pulled down with its own spinner. The page shows loading itself.
+   */
+  holdIndicator?: boolean;
   children: ReactNode;
 };
 
@@ -78,6 +83,7 @@ function isWatchPath(pathname: string): boolean {
 export function PullToRefresh({
   onRefresh,
   disabled = false,
+  holdIndicator = true,
   children,
 }: PullToRefreshProps) {
   const pathname = usePathname();
@@ -87,10 +93,12 @@ export function PullToRefresh({
   const indicatorRef = useRef<HTMLDivElement | null>(null);
   const iconRef = useRef<HTMLDivElement | null>(null);
   const onRefreshRef = useRef(onRefresh);
+  const holdIndicatorRef = useRef(holdIndicator);
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     onRefreshRef.current = onRefresh;
+    holdIndicatorRef.current = holdIndicator;
   });
 
   const inactive = disabled || isWatchPath(pathname ?? "");
@@ -203,19 +211,22 @@ export function PullToRefresh({
     }
 
     async function runRefresh() {
+      const hold = holdIndicatorRef.current;
       phase = "refreshing";
-      pull = HOLD_PX;
-      paint(HOLD_PX, true);
-      setRefreshing(true);
+      pull = hold ? HOLD_PX : 0;
+      paint(hold ? HOLD_PX : 0, true);
+      setRefreshing(hold);
       const startedAt = performance.now();
       try {
         await onRefreshRef.current();
       } catch {
         /* the page surfaces its own fetch errors */
       }
-      const remaining = MIN_SPINNER_MS - (performance.now() - startedAt);
-      if (remaining > 0) {
-        await new Promise((resolve) => setTimeout(resolve, remaining));
+      if (hold) {
+        const remaining = MIN_SPINNER_MS - (performance.now() - startedAt);
+        if (remaining > 0) {
+          await new Promise((resolve) => setTimeout(resolve, remaining));
+        }
       }
       if (disposed) return;
       setRefreshing(false);

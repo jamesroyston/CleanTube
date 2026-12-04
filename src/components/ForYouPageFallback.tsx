@@ -35,16 +35,10 @@ function FeedSectionsSkeleton({
 export function ForYouPageFallback() {
   return (
     <>
-      <Stack spacing={1} sx={{ mb: 3 }}>
-        <Stack direction="row" spacing={1} alignItems="center">
-          <DynamicFeedOutlinedIcon color="primary" />
-          <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
-            For You
-          </Typography>
-        </Stack>
-        <Typography variant="body2" color="text.secondary">
-          Recommendations from your saved channels, watch history, and pinned
-          searches.
+      <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 3 }}>
+        <DynamicFeedOutlinedIcon color="primary" />
+        <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
+          For You
         </Typography>
       </Stack>
       <FeedSectionsSkeleton />

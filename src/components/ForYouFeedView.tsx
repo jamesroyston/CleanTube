@@ -152,6 +152,7 @@ export function ForYouFeedView({
   return (
     <PullToRefresh
       disabled={!canPersistLibrary}
+      holdIndicator={false}
       onRefresh={() =>
         Promise.all([
           refreshLibrary(),
@@ -159,21 +160,14 @@ export function ForYouFeedView({
         ])
       }
     >
-      <Stack spacing={1} sx={{ mb: 3 }}>
-        <Stack direction="row" spacing={1} alignItems="center">
-          <DynamicFeedOutlinedIcon color="primary" />
-          <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
-            For You
-          </Typography>
-          {isRefreshing ? (
-            <CircularProgress size={16} sx={{ ml: 0.5 }} aria-label="Updating recommendations" />
-          ) : null}
-        </Stack>
-        <Typography variant="body2" color="text.secondary">
-          {effectiveSignedIn
-            ? "New picks from your channels, watch history, and searches. Videos you already watched stay in Continue watching — tap ··· to hide one."
-            : "Sign in to personalize this page with your library."}
+      <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 3 }}>
+        <DynamicFeedOutlinedIcon color="primary" />
+        <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
+          For You
         </Typography>
+        {isRefreshing ? (
+          <CircularProgress size={16} sx={{ ml: 0.5 }} aria-label="Updating recommendations" />
+        ) : null}
       </Stack>
 
       {showSignInPrompt ? (
@@ -241,7 +235,7 @@ export function ForYouFeedView({
               ) : feedEmpty || sections.length === 0 ? (
                 <Typography color="text.secondary" sx={{ py: 2 }}>
                   We could not find new recommendations right now. Watch more or
-                  save another channel, then refresh.
+                  save another channel.
                 </Typography>
               ) : (
                 <Stack spacing={4} data-for-you-feed-ready>
@@ -286,18 +280,6 @@ export function ForYouFeedView({
                 </Stack>
               )}
 
-              {effectiveSignedIn && libraryReady && !isInitialLoad ? (
-                <Box sx={{ mt: 3 }}>
-                  <Button
-                    variant="text"
-                    size="small"
-                    disabled={isRefreshing}
-                    onClick={() => void refreshFeed()}
-                  >
-                    Refresh recommendations
-                  </Button>
-                </Box>
-              ) : null}
             </>
           ) : null}
         </>
