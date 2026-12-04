@@ -12,18 +12,17 @@ export function BootSplash() {
   useEffect(() => {
     if (!visible) return;
 
-    const maxHold = 4500;
+    const maxHold = 12000;
     const started = performance.now();
     let frame = 0;
 
     const tick = () => {
       const main = document.querySelector("main");
-      const painted = main != null && main.getClientRects().length > 0;
-      if (painted) {
-        // After the page has actually painted, not on a timer.
-        window.requestAnimationFrame(() => {
-          window.requestAnimationFrame(() => setVisible(false));
-        });
+      const stillLoading = document.querySelector("[data-boot-pending]") != null;
+      // `main` is in the first HTML, including while For You is still a
+      // skeleton. Stay up until that loading marker is gone.
+      if (main != null && !stillLoading) {
+        setVisible(false);
         return;
       }
       if (performance.now() - started >= maxHold) {

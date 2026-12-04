@@ -22,7 +22,7 @@ export type ChannelPageClientProps = {
 
 export function ChannelPageSkeleton() {
   return (
-    <Box component="main" sx={{ pb: 6 }}>
+    <Box component="main" data-boot-pending="" sx={{ pb: 6 }}>
       <Container maxWidth="xl" sx={{ pt: 2 }}>
         <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
           <Stack

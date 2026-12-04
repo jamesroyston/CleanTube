@@ -146,10 +146,16 @@ export function ForYouFeedView({
       (canPersistLibrary && libraryCloudSyncState === "syncing"));
 
   const showSignInPrompt = authStatus === "ready" && !canPersistLibrary;
+  const bootPending =
+    authStatus !== "ready" || showLibrarySyncSkeleton || showFeedSkeleton;
   const resolvedFeedError = feedError ?? initialError ?? null;
   const feedEnabled = effectiveSignedIn && canPersistLibrary && libraryReady;
 
   return (
+    <Box
+      {...(bootPending ? { "data-boot-pending": "" } : {})}
+      sx={{ display: "contents" }}
+    >
     <PullToRefresh
       disabled={!canPersistLibrary}
       holdIndicator={false}
@@ -289,6 +295,7 @@ export function ForYouFeedView({
         </>
       )}
     </PullToRefresh>
+    </Box>
   );
 }
 
