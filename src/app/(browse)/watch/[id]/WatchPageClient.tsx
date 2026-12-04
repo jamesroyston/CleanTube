@@ -8,7 +8,7 @@ import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 
 import {
@@ -29,6 +29,7 @@ import {
   watchSidebarPadSx,
 } from "@/lib/watchLayoutSx";
 import { MOBILE_LANDSCAPE } from "@/lib/mobileLandscape";
+import { clearActiveWatch, markActiveWatch } from "@/lib/watchRestore";
 import { startSecondsFromWatchPageQuery } from "@/lib/youtubeTime";
 import type { WatchVideoDetails } from "@/lib/youtubeTypes";
 import {
@@ -174,6 +175,32 @@ export function WatchPageClient({
   useEffect(() => {
     preloadLiteYoutubeEmbed();
   }, []);
+
+  /**
+   * Remember this video while it is on screen. Clearing happens only if React
+   * unmounts the page without `pagehide` (an in-app back). Closing or killing
+   * the PWA fires `pagehide` first, so the marker stays for the resume toast.
+   */
+  useLayoutEffect(() => {
+    let discarding = false;
+    const title = video?.title;
+    const remember = () => markActiveWatch(videoId, title);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") remember();
+    };
+    const onPageHide = () => {
+      discarding = true;
+      remember();
+    };
+    remember();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", onPageHide);
+      if (!discarding) clearActiveWatch();
+    };
+  }, [videoId, video?.title]);
 
   const startSeconds =
     startSecondsFromWatchPageQuery({
