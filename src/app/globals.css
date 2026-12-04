@@ -136,12 +136,6 @@ html[data-theme="light"] #ct-boot {
   color: #1c1c1e;
 }
 
-#ct-boot.ct-boot-out {
-  animation: none;
-  visibility: hidden;
-  pointer-events: none;
-}
-
 .ct-boot-mark {
   width: 72px;
   height: 72px;
