@@ -12,7 +12,7 @@ The redesign on `main` is system blue on softened black and white, and the syste
 
 - The stage stays `#000` in light and dark. Do not paint it with the light grouped background (`#F2F2F7`).
 - Do not wrap the reel in `WatchSheetFrame`. Vertical drag changes shorts. Back stays the button and the system edge swipe.
-- Controls on the video are solid `#1C1C1E` with white icons. Do not use `tintedGlassSx` for them. That token is the app-bar fill, and in dark mode it is `#000`, so it disappears on the black stage. Do not tint the icons system blue.
+- Controls on the video are solid `#1C1C1E` with white icons. Do not use `tintedGlassSx` for them. That token is the app-bar fill (`#141416` in dark mode), so it disappears on the black stage. Do not tint the icons system blue.
 - The bottom title gradient stays a solid black fade. Do not add `backdrop-filter` there. The picture is a cross-origin iframe, so a blur would not frost the video and would cost a full-width layer on every slide.
 - Title and channel stay white on that fade. `text.secondary` is for pages, not for type on top of video.
 - One iframe for the active slide. Neighbors stay thumbnails. Do not keep the For You carousels mounted under the portal.
