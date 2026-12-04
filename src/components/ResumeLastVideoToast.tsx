@@ -2,8 +2,8 @@
 
 import Button from "@mui/material/Button";
 import Snackbar from "@mui/material/Snackbar";
-import { useRouter } from "next/navigation";
-import { useLayoutEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useLayoutEffect, useState } from "react";
 
 import { isStandalonePwa } from "@/lib/pwaPlatform";
 import {
@@ -22,6 +22,7 @@ import {
  */
 export function ResumeLastVideoToast() {
   const router = useRouter();
+  const pathname = usePathname();
   const [marker, setMarker] = useState<ActiveWatchMarker | null>(null);
 
   useLayoutEffect(() => {
@@ -45,6 +46,12 @@ export function ResumeLastVideoToast() {
     clearActiveWatch();
   }, []);
 
+  useEffect(() => {
+    if (!marker || pathname === "/") return;
+    setMarker(null);
+    clearActiveWatch();
+  }, [marker, pathname]);
+
   function dismiss() {
     setMarker(null);
     clearActiveWatch();
@@ -63,7 +70,7 @@ export function ResumeLastVideoToast() {
   return (
     <Snackbar
       open={marker != null}
-      autoHideDuration={8000}
+      autoHideDuration={10000}
       onClose={(_, reason) => {
         if (reason === "clickaway") return;
         dismiss();
