@@ -28,7 +28,10 @@ import {
   getAttachedLiteYoutubePlayer,
   releaseLiteYoutubePlayer,
 } from "@/lib/youtubePlayer";
-import { ensurePlayerVolume100 } from "@/lib/youtubePlayerControls";
+import {
+  ensurePlayerVolume100,
+  suppressDefaultCaptions,
+} from "@/lib/youtubePlayerControls";
 import {
   CT_SAFE_BOTTOM,
   CT_SAFE_TOP,
@@ -115,7 +118,8 @@ async function fetchSequence(
   return payload;
 }
 
-const SHORTS_EMBED_PARAMS = "autoplay=1&playsinline=1&rel=0&modestbranding=1";
+const SHORTS_EMBED_PARAMS =
+  "autoplay=1&playsinline=1&rel=0&modestbranding=1&cc_load_policy=0&cc_lang_pref=en";
 
 /** iOS keeps audio after a YouTube iframe is removed unless it is stopped and blanked first. */
 function silenceShort(root: HTMLElement | null) {
@@ -142,15 +146,33 @@ function ShortsEmbed({ videoId, title }: { videoId: string; title: string }) {
     window.addEventListener("pagehide", stop);
     void import("lite-youtube-embed/src/lite-yt-embed.js").then(async () => {
       if (cancelled) return;
-      const el = shellRef.current?.querySelector("lite-youtube") as
-        | (HTMLElement & { activate?: () => void })
+      const root = shellRef.current;
+      const el = root?.querySelector("lite-youtube") as
+        | (HTMLElement & { activate?: () => Promise<void> | void })
         | null;
-      if (el && !el.classList.contains("lyt-activated")) {
-        el.activate?.();
+      if (!el) return;
+      if (!el.classList.contains("lyt-activated")) {
+        await el.activate?.();
       }
-      const player = await getAttachedLiteYoutubePlayer(shellRef.current, 4000);
+      const player = await getAttachedLiteYoutubePlayer(root, 8000);
       if (cancelled || !player) return;
+      try {
+        player.playVideo();
+      } catch {
+        /* autoplay can still be settling */
+      }
       ensurePlayerVolume100(player);
+      try {
+        if (player.isMuted()) player.unMute();
+      } catch {
+        /* not ready */
+      }
+      const muteCaptions = () => {
+        if (!cancelled) suppressDefaultCaptions(player);
+      };
+      muteCaptions();
+      window.setTimeout(muteCaptions, 400);
+      window.setTimeout(muteCaptions, 1200);
     });
     return () => {
       cancelled = true;
@@ -565,9 +587,11 @@ export function ShortsPlayer({
                   pointerEvents: "none",
                 }}
               >
-                <Typography sx={{ color: "#fff", fontWeight: 700, lineHeight: 1.3 }}>
-                  {item.title}
-                </Typography>
+                {item.title && item.title.trim().toLowerCase() !== "short" ? (
+                  <Typography sx={{ color: "#fff", fontWeight: 700, lineHeight: 1.3 }}>
+                    {item.title}
+                  </Typography>
+                ) : null}
                 {item.channelId ? (
                   <Typography
                     component={Link}

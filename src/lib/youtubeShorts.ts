@@ -60,6 +60,43 @@ function queueItem(
   };
 }
 
+function readableText(value: unknown): string | undefined {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed || trimmed === "[object Object]") return undefined;
+    return trimmed;
+  }
+  const record = asRecord(value);
+  if (!record) return undefined;
+  return (
+    readableText(record.text) ||
+    readableText(record.simpleText) ||
+    readableText(record.content) ||
+    readableText(record.label)
+  );
+}
+
+function detailsFromEndpoint(endpoint: unknown): {
+  title?: string;
+  channelName?: string;
+} {
+  const record = asRecord(endpoint);
+  if (!record) return {};
+  const payload = asRecord(record.payload);
+  const overlay = asRecord(record.overlay_metadata) ?? asRecord(payload?.overlay);
+  return {
+    title:
+      readableText(overlay?.primary_text) ||
+      readableText(record.title) ||
+      readableText(record.headline) ||
+      readableText(record.accessibility_text),
+    channelName:
+      readableText(overlay?.secondary_text) ||
+      readableText(record.author) ||
+      readableText(record.channel_name),
+  };
+}
+
 function itemsFromEndpoints(
   endpoints: readonly unknown[] | undefined,
   excludeId?: string,
@@ -71,9 +108,62 @@ function itemsFromEndpoints(
     const id = videoIdFromEndpoint(endpoint);
     if (!id || seen.has(id)) continue;
     seen.add(id);
-    out.push(queueItem(id));
+    const details = detailsFromEndpoint(endpoint);
+    out.push(queueItem(id, details.title, details.channelName));
   }
   return out;
+}
+
+function needsTitle(item: ShortsQueueItem): boolean {
+  const title = item.title.trim();
+  return !title || title === "Short";
+}
+
+/** Reel sequence entries are often ids only. oEmbed fills the title and channel. */
+async function enrichShortItems(
+  items: ShortsQueueItem[],
+): Promise<ShortsQueueItem[]> {
+  const missing = items.filter(needsTitle);
+  if (missing.length === 0) return items;
+  const found = new Map<string, { title?: string; channelName?: string }>();
+  await Promise.all(
+    missing.slice(0, 16).map(async (item) => {
+      try {
+        const url = new URL("https://www.youtube.com/oembed");
+        url.searchParams.set(
+          "url",
+          `https://www.youtube.com/shorts/${item.id}`,
+        );
+        url.searchParams.set("format", "json");
+        const response = await fetch(url, {
+          signal: AbortSignal.timeout(4000),
+        });
+        if (!response.ok) return;
+        const data = (await response.json()) as {
+          title?: unknown;
+          author_name?: unknown;
+        };
+        const title = readableText(data.title);
+        const channelName = readableText(data.author_name);
+        if (title || channelName) found.set(item.id, { title, channelName });
+      } catch {
+        /* leave the placeholder */
+      }
+    }),
+  );
+  if (found.size === 0) return items;
+  return items.map((item) => {
+    const extra = found.get(item.id);
+    if (!extra) return item;
+    return {
+      ...item,
+      title: extra.title || item.title,
+      channelName:
+        extra.channelName && item.channelName === "Unknown channel"
+          ? extra.channelName
+          : item.channelName,
+    };
+  });
 }
 
 function continuationFromEndpoint(node: unknown): string | undefined {
@@ -136,7 +226,7 @@ async function sequenceFromVideo(videoId: string): Promise<ShortsSequencePage> {
       /* The first reel page is still usable. */
     }
   }
-  const videos = itemsFromEndpoints(endpoints, videoId);
+  const videos = await enrichShortItems(itemsFromEndpoints(endpoints, videoId));
   return {
     current: currentFromInfo(info, videoId),
     videos,
@@ -150,7 +240,7 @@ async function sequenceFromToken(token: string): Promise<ShortsSequencePage> {
     sequenceParams: token,
     parse: true,
   });
-  const videos = itemsFromEndpoints(response.entries);
+  const videos = await enrichShortItems(itemsFromEndpoints(response.entries));
   const continuation =
     continuationFromEndpoint(response.continuation_endpoint) ??
     cursorFor(videos);
