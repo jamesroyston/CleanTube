@@ -40,6 +40,7 @@ import {
   PORTRAIT_ISLAND_TOP,
 } from "@/lib/mobileLandscape";
 import { readForYouShortsQueue, type StoredShort } from "@/lib/shortsQueue";
+import { loadYouTubeIframeApi } from "@/lib/youtubeIframeApi";
 import { toVideoSummaries } from "@/lib/serializeVideo";
 import type { ChannelVideosPage } from "@/lib/youtubeTypes";
 import type { ShortsQueueItem, ShortsSequencePage } from "@/lib/youtubeShorts";
@@ -171,6 +172,8 @@ function ShortsEmbed({ videoId, title }: { videoId: string; title: string }) {
     void (async () => {
       const root = shellRef.current;
       if (!root) return;
+      await loadYouTubeIframeApi();
+      if (cancelled) return;
       const initial = root.querySelector("lite-youtube") as
         | (HTMLElement & { activate?: () => void })
         | null;
@@ -187,6 +190,11 @@ function ShortsEmbed({ videoId, title }: { videoId: string; title: string }) {
         if (cancelled) return;
         if (!player) return;
         playerRef.current = player;
+        try {
+          player.playVideo();
+        } catch {
+          /* onReady already requested playback */
+        }
         ensurePlayerVolume100(player);
         try {
           if (player.isMuted()) player.unMute();

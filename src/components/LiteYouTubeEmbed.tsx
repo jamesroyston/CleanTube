@@ -31,6 +31,7 @@ import {
   stopLiteYoutubePlayer,
 } from "@/lib/youtubePlayer";
 import { registerWatchPlayerStop } from "@/lib/watchPlayerLifecycle";
+import { loadYouTubeIframeApi } from "@/lib/youtubeIframeApi";
 import { MOBILE_LANDSCAPE } from "@/lib/mobileLandscape";
 import { MOBILE_PORTRAIT } from "@/lib/watchLayoutSx";
 
@@ -450,6 +451,8 @@ export function LiteYouTubeEmbed({
     void (async () => {
       const root = shellRef.current;
       if (!root) return;
+      await loadYouTubeIframeApi();
+      if (cancelled) return;
       const initial = root.querySelector("lite-youtube") as
         | (HTMLElement & { activate?: () => void })
         | null;
@@ -480,6 +483,11 @@ export function LiteYouTubeEmbed({
         ytPlayerRef.current = player;
         playerApiReadyRef.current = true;
         attachFailRef.current = 0;
+        try {
+          player.playVideo();
+        } catch {
+          /* onReady already requested playback */
+        }
         ensurePlayerVolume100(player);
         ensureYoutubeIframeAllowsPiP(player);
         captionDeadlineRef.current = Date.now() + CAPTION_OPT_IN_GRACE_MS;
