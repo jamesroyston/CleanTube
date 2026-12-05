@@ -24,6 +24,20 @@ html[data-theme="light"] {
 }
 
 /**
+ * A screen of pulsing skeleton blocks reads as one transparent wave over the
+ * page, including the background. Keep the placeholders flat.
+ */
+.MuiSkeleton-root,
+.MuiSkeleton-root::before,
+.MuiSkeleton-root::after {
+  animation: none !important;
+}
+
+.MuiSkeleton-root::after {
+  content: none !important;
+}
+
+/**
  * iOS 26/27 draws a system blur over the top of a standalone PWA. A plain
  * colored bar does not clear it. This 11px strip uses the background-clip
  * trick that does. The off-screen panel in IosPwaTopBlurFix is the other

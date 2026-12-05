@@ -575,6 +575,11 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
         styleOverrides: {
           root: ({ theme }) => ({
             backgroundColor: theme.vars.palette.fill,
+            animation: "none",
+            "&::before, &::after": {
+              animation: "none",
+              content: "none",
+            },
           }),
           rectangular: {
             borderRadius: 12,
