@@ -38,38 +38,6 @@ html[data-theme="light"] {
 }
 
 /**
- * iOS 26/27 draws a system blur over the top of a standalone PWA. A plain
- * colored bar does not clear it. This 11px strip uses the background-clip
- * trick that does. The off-screen panel in IosPwaTopBlurFix is the other
- * on-device workaround, for when the blur comes back after the header hides.
- */
-@media (display-mode: standalone),
-  (display-mode: fullscreen),
-  (display-mode: minimal-ui) {
-  .ct-remove-blur {
-    position: fixed;
-    inset: 0 0 auto;
-    height: 11px;
-    z-index: 4000;
-    pointer-events: none;
-    background: var(--ct-status-fill);
-    -webkit-background-clip: text;
-    background-clip: text;
-  }
-}
-
-html[data-app-shell="1"] .ct-remove-blur {
-  position: fixed;
-  inset: 0 0 auto;
-  height: 11px;
-  z-index: 4000;
-  pointer-events: none;
-  background: var(--ct-status-fill);
-  -webkit-background-clip: text;
-  background-clip: text;
-}
-
-/**
  * Solid band in the status-bar inset, the same fill as the app bar.
  * Uses `--ct-safe-top` (not the raw env inset) so the band stays as tall as
  * the header padding when iOS reports a zero top inset. Fixed so it does not
@@ -99,28 +67,6 @@ html[data-app-shell="1"] .ct-ios-status-header {
   height: var(--ct-safe-top, env(safe-area-inset-top, 0px));
   background-color: var(--mui-palette-glass, var(--ct-status-fill));
   pointer-events: none;
-}
-
-#ct-ios-blur-cover {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: 2147483646;
-  background: rgba(255, 255, 255, 0.01);
-  pointer-events: none;
-}
-
-#ct-ios-blur-panel {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 90%;
-  height: 100%;
-  z-index: 2147483647;
-  background: rgba(255, 255, 255, 0.01);
-  pointer-events: none;
-  transform: translateX(110%);
 }
 
 html[data-watch-sheet="1"] [data-browse-header],
@@ -165,7 +111,7 @@ body {
  */
 html[data-mobile-experience="1"],
 html[data-mobile-experience="1"] body {
-  overflow-x: clip;
+  overflow-x: hidden;
   overscroll-behavior-y: none;
 }
 

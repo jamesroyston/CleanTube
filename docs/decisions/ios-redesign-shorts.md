@@ -42,7 +42,7 @@ Channel and search grids stay denser for shorts (`xs: 6` and up). They sit on th
 
 ## Boot
 
-There is no boot splash. A full-screen cover was left in the document and read as a gray sweep over the whole page. Do not add `#ct-boot`, `data-boot-ready`, or `data-boot-pending`. Do not cover the reel with a splash or a transparent animated overlay. For You loading placeholders are static skeletons, not a page-wide animation.
+There is no boot splash. Do not add `#ct-boot`, `data-boot-ready`, or `data-boot-pending`. Do not cover the reel with a splash or a transparent animated overlay. Do not use `-webkit-background-clip: text` or a full-screen panel that slides across the page. On iOS those made the whole screen look like a gray wave, including the background and the cards. For You loading placeholders are static skeletons, not a page-wide animation.
 
 ## What rebase picks up with no shorts edits
 
