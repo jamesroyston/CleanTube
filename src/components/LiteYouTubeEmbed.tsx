@@ -4,6 +4,7 @@ import Box from "@mui/material/Box";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type RefObject,
@@ -32,6 +33,11 @@ import {
 } from "@/lib/youtubePlayer";
 import { registerWatchPlayerStop } from "@/lib/watchPlayerLifecycle";
 import { loadYouTubeIframeApi } from "@/lib/youtubeIframeApi";
+import {
+  claimPrimedYouTube,
+  consumeGestureStart,
+  playbackParams,
+} from "@/lib/primeYouTubePlayback";
 import { MOBILE_LANDSCAPE } from "@/lib/mobileLandscape";
 import { MOBILE_PORTRAIT } from "@/lib/watchLayoutSx";
 
@@ -153,6 +159,7 @@ export function LiteYouTubeEmbed({
   const resumeSecondsRef = useRef<number | undefined>(undefined);
   const attachFailRef = useRef(0);
   const shellRef = useRef<HTMLDivElement>(null);
+  const playerMountRef = useRef<HTMLDivElement>(null);
   const assignShellRef = useCallback(
     (node: HTMLDivElement | null) => {
       shellRef.current = node;
@@ -258,12 +265,11 @@ export function LiteYouTubeEmbed({
 
   const iframeStart =
     resumeSeconds != null && resumeSeconds > 0 ? resumeSeconds : start;
-  const params = new URLSearchParams();
-  params.set("enablejsapi", "1");
-  params.set("color", "red");
-  params.set("cc_load_policy", "0");
-  params.set("cc_lang_pref", "en");
-  if (iframeStart != null) params.set("start", String(iframeStart));
+  const paramsString = playbackParams(iframeStart);
+  const paramsRef = useRef(paramsString);
+  paramsRef.current = paramsString;
+  const titleRef = useRef(title);
+  titleRef.current = title;
 
   const recordProgress = useCallback(
     async ({
@@ -369,6 +375,29 @@ export function LiteYouTubeEmbed({
     };
   }, [stopPlayer, releasePlayer]);
 
+  useLayoutEffect(() => {
+    if (!ready) return;
+    const mount = playerMountRef.current;
+    if (!mount) return;
+    const owned = `${videoId}:${playerGeneration}`;
+    const existing = mount.querySelector("lite-youtube");
+    if (existing?.getAttribute("data-ct-owned") === owned) return;
+    mount.replaceChildren();
+    const claimed = claimPrimedYouTube(videoId, mount);
+    const el = claimed ?? document.createElement("lite-youtube");
+    if (!claimed) {
+      el.setAttribute("videoid", videoId);
+      el.setAttribute("title", titleRef.current ?? "");
+      el.setAttribute("params", paramsRef.current);
+      el.setAttribute("js-api", "");
+      el.style.width = "100%";
+      el.style.maxWidth = "100%";
+      el.style.display = "block";
+      mount.appendChild(el);
+    }
+    el.setAttribute("data-ct-owned", owned);
+  }, [ready, videoId, playerGeneration]);
+
   useEffect(() => {
     if (!ready) return;
 
@@ -442,23 +471,21 @@ export function LiteYouTubeEmbed({
     // destroyed player. Reviving it in place races lite-youtube's async
     // activation and spawns a duplicate (background-audio) iframe, so force a
     // fresh element via the key bump instead; this effect re-runs cleanly after.
-    if (isLiteYoutubeElementActivated(shellRef.current)) {
+    // A player started in the opening tap is already activated on purpose.
+    const gestureStarted = consumeGestureStart(shellRef.current);
+    if (isLiteYoutubeElementActivated(shellRef.current) && !gestureStarted) {
       window.clearTimeout(clearHoldPause);
+      playerMountRef.current?.replaceChildren();
       setPlayerGeneration((g) => g + 1);
       return;
     }
 
-    void (async () => {
-      const root = shellRef.current;
-      if (!root) return;
+    const root = shellRef.current;
+    if (!root) return;
+
+    const attach = async () => {
       await loadYouTubeIframeApi();
       if (cancelled) return;
-      const initial = root.querySelector("lite-youtube") as
-        | (HTMLElement & { activate?: () => void })
-        | null;
-      if (initial && !initial.classList.contains("lyt-activated")) {
-        initial.activate?.();
-      }
       for (let i = 0; i < 80 && !cancelled; i++) {
         const el = root.querySelector("lite-youtube");
         if (
@@ -483,11 +510,6 @@ export function LiteYouTubeEmbed({
         ytPlayerRef.current = player;
         playerApiReadyRef.current = true;
         attachFailRef.current = 0;
-        try {
-          player.playVideo();
-        } catch {
-          /* onReady already requested playback */
-        }
         ensurePlayerVolume100(player);
         ensureYoutubeIframeAllowsPiP(player);
         captionDeadlineRef.current = Date.now() + CAPTION_OPT_IN_GRACE_MS;
@@ -521,10 +543,21 @@ export function LiteYouTubeEmbed({
         player.addEventListener("onStateChange", onStateChange);
         return;
       }
-    })();
+    };
+
+    const onPosterClick = () => {
+      root.removeEventListener("click", onPosterClick);
+      void attach();
+    };
+    if (gestureStarted || isLiteYoutubeElementActivated(root)) {
+      void attach();
+    } else {
+      root.addEventListener("click", onPosterClick);
+    }
 
     return () => {
       cancelled = true;
+      root.removeEventListener("click", onPosterClick);
       window.clearTimeout(clearHoldPause);
       for (const timer of captionTimers) window.clearTimeout(timer);
       if (attachedPlayer && isYoutubePlayerAttached(attachedPlayer)) {
@@ -761,18 +794,7 @@ export function LiteYouTubeEmbed({
 
   const player = (
     <Box ref={assignShellRef} sx={shellSx}>
-      <lite-youtube
-        key={`${videoId}-${playerGeneration}`}
-        videoid={videoId}
-        title={title ?? ""}
-        params={params.toString()}
-        {...{ "js-api": "" }}
-        style={{
-          width: "100%",
-          maxWidth: "100%",
-          display: "block",
-        }}
-      />
+      <Box ref={playerMountRef} sx={{ width: "100%" }} />
     </Box>
   );
 

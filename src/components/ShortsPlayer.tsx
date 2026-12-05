@@ -41,6 +41,12 @@ import {
 } from "@/lib/mobileLandscape";
 import { readForYouShortsQueue, type StoredShort } from "@/lib/shortsQueue";
 import { loadYouTubeIframeApi } from "@/lib/youtubeIframeApi";
+import {
+  claimPrimedYouTube,
+  consumeGestureStart,
+  playbackParams,
+  primeYouTubePlayback,
+} from "@/lib/primeYouTubePlayback";
 import { toVideoSummaries } from "@/lib/serializeVideo";
 import type { ChannelVideosPage } from "@/lib/youtubeTypes";
 import type { ShortsQueueItem, ShortsSequencePage } from "@/lib/youtubeShorts";
@@ -121,15 +127,17 @@ async function fetchSequence(
   return payload;
 }
 
-const SHORTS_EMBED_PARAMS = "cc_load_policy=0&cc_lang_pref=en";
+const SHORTS_EMBED_PARAMS = playbackParams();
 
 /**
- * Same start as the watch player: a rendered `<lite-youtube>` calls
- * `activate()` once it is mounted in a real box. lite-youtube then calls
- * `playVideo()` from the player `onReady` handler.
+ * The opening tap starts the player via `primeYouTubePlayback`. This slot
+ * adopts that player. A direct visit keeps the poster, which plays on tap.
  */
 function ShortsEmbed({ videoId, title }: { videoId: string; title: string }) {
   const shellRef = useRef<HTMLDivElement | null>(null);
+  const playerMountRef = useRef<HTMLDivElement | null>(null);
+  const titleRef = useRef(title);
+  titleRef.current = title;
   const playerRef = useRef<YT.Player | null>(null);
   const [ready, setReady] = useState(false);
   const [generation, setGeneration] = useState(0);
@@ -161,25 +169,45 @@ function ShortsEmbed({ videoId, title }: { videoId: string; title: string }) {
     };
   }, [releasePlayer, stopPlayer]);
 
+  useLayoutEffect(() => {
+    if (!ready) return;
+    const mount = playerMountRef.current;
+    if (!mount) return;
+    const owned = `${videoId}:${generation}`;
+    const existing = mount.querySelector("lite-youtube");
+    if (existing?.getAttribute("data-ct-owned") === owned) return;
+    mount.replaceChildren();
+    const claimed = claimPrimedYouTube(videoId, mount);
+    const el = claimed ?? document.createElement("lite-youtube");
+    if (!claimed) {
+      el.setAttribute("videoid", videoId);
+      el.setAttribute("title", titleRef.current);
+      el.setAttribute("params", SHORTS_EMBED_PARAMS);
+      el.setAttribute("js-api", "");
+      el.style.width = "100%";
+      el.style.height = "100%";
+      el.style.display = "block";
+      mount.appendChild(el);
+    }
+    el.setAttribute("data-ct-owned", owned);
+  }, [generation, ready, videoId]);
+
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;
-    if (isLiteYoutubeElementActivated(shellRef.current)) {
+    const gestureStarted = consumeGestureStart(shellRef.current);
+    if (isLiteYoutubeElementActivated(shellRef.current) && !gestureStarted) {
+      playerMountRef.current?.replaceChildren();
       setGeneration((current) => current + 1);
       return;
     }
 
-    void (async () => {
-      const root = shellRef.current;
-      if (!root) return;
+    const root = shellRef.current;
+    if (!root) return;
+
+    const attach = async () => {
       await loadYouTubeIframeApi();
       if (cancelled) return;
-      const initial = root.querySelector("lite-youtube") as
-        | (HTMLElement & { activate?: () => void })
-        | null;
-      if (initial && !initial.classList.contains("lyt-activated")) {
-        initial.activate?.();
-      }
       for (let attempt = 0; attempt < 80 && !cancelled; attempt += 1) {
         const el = root.querySelector("lite-youtube");
         if (!el || typeof (el as { getYTPlayer?: unknown }).getYTPlayer !== "function") {
@@ -190,27 +218,28 @@ function ShortsEmbed({ videoId, title }: { videoId: string; title: string }) {
         if (cancelled) return;
         if (!player) return;
         playerRef.current = player;
-        try {
-          player.playVideo();
-        } catch {
-          /* onReady already requested playback */
-        }
         ensurePlayerVolume100(player);
-        try {
-          if (player.isMuted()) player.unMute();
-        } catch {
-          /* not ready */
-        }
         suppressDefaultCaptions(player);
         window.setTimeout(() => {
           if (!cancelled) suppressDefaultCaptions(player);
         }, 800);
         return;
       }
-    })();
+    };
+
+    const onPosterClick = () => {
+      root.removeEventListener("click", onPosterClick);
+      void attach();
+    };
+    if (gestureStarted || isLiteYoutubeElementActivated(root)) {
+      void attach();
+    } else {
+      root.addEventListener("click", onPosterClick);
+    }
 
     return () => {
       cancelled = true;
+      root.removeEventListener("click", onPosterClick);
     };
   }, [generation, ready, videoId]);
 
@@ -236,16 +265,7 @@ function ShortsEmbed({ videoId, title }: { videoId: string; title: string }) {
         },
       }}
     >
-      {ready ? (
-        <lite-youtube
-          key={`${videoId}-${generation}`}
-          videoid={videoId}
-          title={title}
-          params={SHORTS_EMBED_PARAMS}
-          {...{ "js-api": "" }}
-          style={{ width: "100%", height: "100%", display: "block" }}
-        />
-      ) : null}
+      <Box ref={playerMountRef} sx={{ position: "absolute", inset: 0 }} />
     </Box>
   );
 }
@@ -682,7 +702,11 @@ export function ShortsPlayer({
         <IconButton
           aria-label="Previous short"
           disabled={atStart}
-          onClick={() => scrollToIndex(active - 1)}
+          onClick={() => {
+            const item = itemsRef.current[active - 1];
+            if (item) primeYouTubePlayback(item.id, playbackParams());
+            scrollToIndex(active - 1);
+          }}
           sx={{ color: "#fff", bgcolor: "#1C1C1E", "&:hover": { bgcolor: "#1C1C1E" } }}
         >
           <KeyboardArrowUpIcon />
@@ -690,7 +714,11 @@ export function ShortsPlayer({
         <IconButton
           aria-label="Next short"
           disabled={atEnd}
-          onClick={() => scrollToIndex(active + 1)}
+          onClick={() => {
+            const item = itemsRef.current[active + 1];
+            if (item) primeYouTubePlayback(item.id, playbackParams());
+            scrollToIndex(active + 1);
+          }}
           sx={{ color: "#fff", bgcolor: "#1C1C1E", "&:hover": { bgcolor: "#1C1C1E" } }}
         >
           <KeyboardArrowDownIcon />

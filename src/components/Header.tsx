@@ -51,6 +51,10 @@ import {
   isLikelyYouTubeUrl,
 } from "@/lib/youtube";
 import { CT_SAFE_LEFT, CT_SAFE_RIGHT, CT_SAFE_TOP, MOBILE_LANDSCAPE } from "@/lib/mobileLandscape";
+import {
+  playbackParams,
+  primeYouTubePlayback,
+} from "@/lib/primeYouTubePlayback";
 import { extractStartSecondsFromYoutubeInput } from "@/lib/youtubeTime";
 import { isYoutubeShortsUrl } from "@/lib/youtubeUrl";
 import {
@@ -202,6 +206,7 @@ export const Header = forwardRef<HTMLDivElement, HeaderProps>(
         const fromUrl = extractVideoIdFromUrl(trimmed);
         if (fromUrl) {
           if (isYoutubeShortsUrl(trimmed)) {
+            primeYouTubePlayback(fromUrl, playbackParams());
             start();
             startTransition(() => {
               closeSearchOverlay(true);
@@ -214,6 +219,12 @@ export const Header = forwardRef<HTMLDivElement, HeaderProps>(
             startSeconds != null && startSeconds > 0
               ? `?t=${encodeURIComponent(String(startSeconds))}`
               : "";
+          primeYouTubePlayback(
+            fromUrl,
+            playbackParams(
+              startSeconds != null && startSeconds > 0 ? startSeconds : undefined,
+            ),
+          );
           start();
           startTransition(() => {
             closeSearchOverlay(true);
