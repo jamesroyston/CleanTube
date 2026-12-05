@@ -65,6 +65,11 @@ export default function RootLayout({
       </head>
       <body style={{ margin: 0 }}>
         <BootSplash />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){function clearBoot(){var el=document.getElementById("ct-boot");if(!el)return;if(!document.querySelector("main, [data-boot-ready]"))return;el.style.animation="none";var owned=Object.getOwnPropertyNames(el).some(function(k){return k.toLowerCase().indexOf("react")!==-1;});if(owned){el.style.display="none";return;}el.remove();}clearBoot();var n=0;var timer=setInterval(function(){clearBoot();n++;if(n>50||!document.getElementById("ct-boot"))clearInterval(timer);},100);})();`,
+          }}
+        />
         <div className="ct-remove-blur" aria-hidden="true" />
         <header className="ct-ios-status-header" aria-hidden="true" />
         <IosPwaTopBlurFix />

@@ -42,7 +42,7 @@ Channel and search grids stay denser for shorts (`xs: 6` and up). They sit on th
 
 ## Boot
 
-The first paint is an opaque cover (`#ct-boot`): the CleanTube mark and name in the center, and a red border whose glow pulses inward. The background is solid, the same color as the page, so the feed never shows through a transparent animated layer. It unmounts when `main` or `[data-boot-ready]` is in the document. The Shorts stage should be a `main`, or set `data-boot-ready` on the player, so the cover does not sit on the reel until the safety timeout. Do not add `data-boot-pending`. Do not put a second splash or a transparent animated overlay on the reel.
+The first paint is an opaque cover (`#ct-boot`): the CleanTube mark and name in the center, and a red border whose glow pulses inward. It must not stay on screen after `main` or `[data-boot-ready]` exists. A leaked copy of that cover is what made the whole page look like a gray sweep. The Shorts stage should be a `main`, or set `data-boot-ready` on the player. Do not add `data-boot-pending`. Do not put a second splash or a transparent animated overlay on the reel.
 
 ## What rebase picks up with no shorts edits
 
