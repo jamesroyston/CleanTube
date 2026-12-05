@@ -72,7 +72,6 @@ function WatchPageSkeletonBody({
           <Box data-watch-player-shell sx={watchPlayerShellSx}>
             <Skeleton
               variant="rectangular"
-              animation="wave"
               sx={watchPlayerPlaceholderSx}
             />
           </Box>

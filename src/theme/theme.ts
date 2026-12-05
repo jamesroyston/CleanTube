@@ -568,6 +568,10 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
         },
       },
       MuiSkeleton: {
+        defaultProps: {
+          /** A page of pulsing or waving blocks reads as one full-screen sweep. */
+          animation: false,
+        },
         styleOverrides: {
           root: ({ theme }) => ({
             backgroundColor: theme.vars.palette.fill,

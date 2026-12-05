@@ -27,6 +27,8 @@ Set shorts card radius in pixels (`borderRadius: "12px"`). `borderRadius: 2` in 
 
 The scrolling caption on the thumbnail can stay. Do not add blur or glass behind it. Reduced motion already stops the loop.
 
+Loading placeholders are static. `MuiSkeleton` has `animation: false` so a page of blocks does not pulse or wave as one sweep. Do not set `animation="wave"` or `animation="pulse"` on Shorts skeletons.
+
 Channel and search grids stay denser for shorts (`xs: 6` and up). They sit on the grouped page color like every other card. No separate shorts palette.
 
 ## Chrome when rebasing
