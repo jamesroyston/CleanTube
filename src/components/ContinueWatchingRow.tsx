@@ -24,6 +24,7 @@ function entriesToVideoSummaries(entries: WatchProgressEntry[]): VideoSummary[] 
     durationFormatted:
       formatYoutubeDurationSeconds(entry.durationSeconds) || "—",
     live: false,
+    kind: "video",
   }));
 }
 

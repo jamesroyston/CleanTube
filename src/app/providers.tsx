@@ -16,6 +16,7 @@ import { setLibrarySidebarCollapsedAction } from "@/app/actions/librarySidebarCo
 import { setWatchCommentsVisibleAction } from "@/app/actions/watchCommentsVisibility";
 import { setWatchNarrowPlayerLayoutAction } from "@/app/actions/watchNarrowPlayerLayout";
 import { setWatchUpNextVisibleAction } from "@/app/actions/watchUpNextVisibility";
+import { YouTubePlaybackPrime } from "@/components/YouTubePlaybackPrime";
 import { NavigationProgressProvider } from "@/context/NavigationProgressContext";
 import { BrowseLayoutProvider } from "@/context/BrowseLayoutContext";
 import { CompactLayoutProvider } from "@/context/CompactLayoutContext";
@@ -441,6 +442,7 @@ export function AppProviders({
                   value={watchCommentsVisibleValue}
                 >
                   <CssBaseline enableColorScheme />
+                  <YouTubePlaybackPrime />
                   <NavigationProgressProvider>
                   <SWRConfig
                     value={{

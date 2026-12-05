@@ -18,6 +18,7 @@ import { useChannelPage } from "@/hooks/useChannelPage";
 export type ChannelPageClientProps = {
   channelId: string;
   pageRaw?: string;
+  tab?: "shorts";
 };
 
 export function ChannelPageSkeleton() {
@@ -58,6 +59,7 @@ export function ChannelPageSkeleton() {
 export function ChannelPageClient({
   channelId,
   pageRaw,
+  tab,
 }: ChannelPageClientProps) {
   const router = useRouter();
   const {
@@ -68,8 +70,9 @@ export function ChannelPageClient({
     isRefreshing,
     isPageTransitioning,
     isPageSynced,
+    isTabSynced,
     refresh,
-  } = useChannelPage({ channelId, pageRaw });
+  } = useChannelPage({ channelId, pageRaw, tab: tab ?? "videos" });
 
   useEffect(() => {
     if (redirect) {
@@ -89,6 +92,8 @@ export function ChannelPageClient({
         isRefreshing={isRefreshing}
         isPageTransitioning={isPageTransitioning}
         isPageSynced={isPageSynced}
+        isTabSynced={isTabSynced}
+        tab={tab ?? "videos"}
       />
     );
   }

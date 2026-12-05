@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 
 import {
   isAppShellExperience,
+  isImmersivePlayerPath,
   shouldReplaceAppNavigation,
 } from "@/lib/appShellNavigation";
 import { stopActiveWatchPlayer } from "@/lib/watchPlayerLifecycle";
@@ -49,8 +50,8 @@ export function AppShellNavigationPolicy() {
         window.location.pathname,
         window.location.search.replace(/^\?/, ""),
       );
-      const leftWatch = previous.startsWith("/watch/");
-      const landedOutsideWatch = !window.location.pathname.startsWith("/watch/");
+      const leftWatch = isImmersivePlayerPath(previous.split("?")[0] ?? previous);
+      const landedOutsideWatch = !isImmersivePlayerPath(window.location.pathname);
       pathRef.current = next;
 
       if (leftWatch && landedOutsideWatch) {
@@ -95,7 +96,7 @@ export function AppShellNavigationPolicy() {
 
       event.preventDefault();
       event.stopPropagation();
-      if (pathname.startsWith("/watch/")) {
+      if (isImmersivePlayerPath(pathname)) {
         stopActiveWatchPlayer();
       }
       router.replace(next);

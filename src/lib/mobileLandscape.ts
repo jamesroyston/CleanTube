@@ -30,6 +30,13 @@ export const SAFE_TOP = "env(safe-area-inset-top, 0px)";
 export const SAFE_BOTTOM = "env(safe-area-inset-bottom, 0px)";
 
 export const CT_SAFE_TOP = "var(--ct-safe-top, env(safe-area-inset-top, 0px))";
+/**
+ * Portrait Dynamic Island clearance. `env()` and `--ct-safe-top` are often 0
+ * in Safari and the native shell while the page is still drawn underneath
+ * the island, so portrait full-bleed video cannot trust those alone.
+ */
+export const PORTRAIT_ISLAND_TOP =
+  "max(59px, env(safe-area-inset-top, 0px), var(--ct-safe-top, 0px))";
 export const CT_SAFE_RIGHT = "var(--ct-safe-right, env(safe-area-inset-right, 0px))";
 export const CT_SAFE_BOTTOM = "var(--ct-safe-bottom, env(safe-area-inset-bottom, 0px))";
 export const CT_SAFE_LEFT = "var(--ct-safe-left, env(safe-area-inset-left, 0px))";
