@@ -24,7 +24,12 @@ import {
   stopActiveWatchPlayer,
 } from "@/lib/watchPlayerLifecycle";
 import { readFetchJson } from "@/lib/fetchJson";
-import { getAttachedLiteYoutubePlayer } from "@/lib/youtubePlayer";
+import {
+  getAttachedLiteYoutubePlayer,
+  isLiteYoutubeElementActivated,
+  releaseLiteYoutubePlayer,
+  stopLiteYoutubePlayer,
+} from "@/lib/youtubePlayer";
 import {
   ensurePlayerVolume100,
   suppressDefaultCaptions,
@@ -35,11 +40,6 @@ import {
   PORTRAIT_ISLAND_TOP,
 } from "@/lib/mobileLandscape";
 import { readForYouShortsQueue, type StoredShort } from "@/lib/shortsQueue";
-import {
-  beginShortPlayback,
-  stopShortPlayback,
-  warmShortsPlayer,
-} from "@/lib/shortsAutoplay";
 import { toVideoSummaries } from "@/lib/serializeVideo";
 import type { ChannelVideosPage } from "@/lib/youtubeTypes";
 import type { ShortsQueueItem, ShortsSequencePage } from "@/lib/youtubeShorts";
@@ -120,57 +120,106 @@ async function fetchSequence(
   return payload;
 }
 
-function settleShortPlayer(root: HTMLElement | null) {
-  if (!root) return;
-  const slot = root;
-  void getAttachedLiteYoutubePlayer(slot, 8000).then((player) => {
-    if (!player || !slot.isConnected) return;
-    try {
-      player.playVideo();
-    } catch {
-      /* already playing */
-    }
-    ensurePlayerVolume100(player);
-    try {
-      if (player.isMuted()) player.unMute();
-    } catch {
-      /* not ready */
-    }
-    suppressDefaultCaptions(player);
-    window.setTimeout(() => {
-      if (slot.isConnected) suppressDefaultCaptions(player);
-    }, 800);
-  });
-}
+const SHORTS_EMBED_PARAMS = "cc_load_policy=0&cc_lang_pref=en";
 
-function ShortsEmbed({ videoId }: { videoId: string }) {
+/**
+ * Same start as the watch player: a rendered `<lite-youtube>` calls
+ * `activate()` once it is mounted in a real box. lite-youtube then calls
+ * `playVideo()` from the player `onReady` handler.
+ */
+function ShortsEmbed({ videoId, title }: { videoId: string; title: string }) {
   const shellRef = useRef<HTMLDivElement | null>(null);
+  const playerRef = useRef<YT.Player | null>(null);
+  const [ready, setReady] = useState(false);
+  const [generation, setGeneration] = useState(0);
 
-  useLayoutEffect(() => {
-    const slot = shellRef.current;
-    if (!slot) return;
-    slot.id = "ct-short-slot";
-    const existing = document.getElementById("ct-short-el");
-    if (existing?.getAttribute("videoid") === videoId) {
-      if (existing.parentElement !== slot) slot.appendChild(existing);
-    } else {
-      beginShortPlayback(videoId);
+  useEffect(() => {
+    let cancelled = false;
+    void import("lite-youtube-embed/src/lite-yt-embed.js").then(() => {
+      if (!cancelled) setReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const stopPlayer = useCallback(() => {
+    stopLiteYoutubePlayer(playerRef.current);
+  }, []);
+
+  const releasePlayer = useCallback(() => {
+    releaseLiteYoutubePlayer(playerRef.current);
+    playerRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    const unregister = registerWatchPlayerStop(stopPlayer);
+    return () => {
+      unregister();
+      releasePlayer();
+    };
+  }, [releasePlayer, stopPlayer]);
+
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    if (isLiteYoutubeElementActivated(shellRef.current)) {
+      setGeneration((current) => current + 1);
+      return;
     }
-    settleShortPlayer(slot);
-  }, [videoId]);
+
+    void (async () => {
+      const root = shellRef.current;
+      if (!root) return;
+      const initial = root.querySelector("lite-youtube") as
+        | (HTMLElement & { activate?: () => void })
+        | null;
+      if (initial && !initial.classList.contains("lyt-activated")) {
+        initial.activate?.();
+      }
+      for (let attempt = 0; attempt < 80 && !cancelled; attempt += 1) {
+        const el = root.querySelector("lite-youtube");
+        if (!el || typeof (el as { getYTPlayer?: unknown }).getYTPlayer !== "function") {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          continue;
+        }
+        const player = await getAttachedLiteYoutubePlayer(root, 4000);
+        if (cancelled) return;
+        if (!player) return;
+        playerRef.current = player;
+        ensurePlayerVolume100(player);
+        try {
+          if (player.isMuted()) player.unMute();
+        } catch {
+          /* not ready */
+        }
+        suppressDefaultCaptions(player);
+        window.setTimeout(() => {
+          if (!cancelled) suppressDefaultCaptions(player);
+        }, 800);
+        return;
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [generation, ready, videoId]);
 
   return (
     <Box
       ref={shellRef}
       sx={{
+        position: "relative",
         width: "100%",
         height: "100%",
         bgcolor: "#000",
         "& lite-youtube": {
+          position: "absolute",
+          inset: 0,
           width: "100%",
           height: "100%",
           maxWidth: "none",
-          display: "block",
           backgroundColor: "#000",
         },
         "& lite-youtube iframe": {
@@ -178,7 +227,18 @@ function ShortsEmbed({ videoId }: { videoId: string }) {
           height: "100%",
         },
       }}
-    />
+    >
+      {ready ? (
+        <lite-youtube
+          key={`${videoId}-${generation}`}
+          videoid={videoId}
+          title={title}
+          params={SHORTS_EMBED_PARAMS}
+          {...{ "js-api": "" }}
+          style={{ width: "100%", height: "100%", display: "block" }}
+        />
+      ) : null}
+    </Box>
   );
 }
 
@@ -200,7 +260,6 @@ export function ShortsPlayer({
   const itemsRef = useRef<ShortsQueueItem[]>([stubItem(videoId, channelId)]);
   const activeRef = useRef(0);
   const wheelLock = useRef(false);
-  const touchStartRef = useRef<number | null>(null);
 
   const [items, setItems] = useState<ShortsQueueItem[]>(itemsRef.current);
   const [active, setActive] = useState(0);
@@ -428,10 +487,7 @@ export function ShortsPlayer({
       event.preventDefault();
       if (wheelLock.current) return;
       wheelLock.current = true;
-      const nextIndex = activeRef.current + (event.deltaY > 0 ? 1 : -1);
-      const next = itemsRef.current[nextIndex];
-      if (next) beginShortPlayback(next.id);
-      scrollToIndex(nextIndex);
+      scrollToIndex(activeRef.current + (event.deltaY > 0 ? 1 : -1));
       window.setTimeout(() => {
         wheelLock.current = false;
       }, 450);
@@ -446,13 +502,9 @@ export function ShortsPlayer({
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (event.key === "ArrowDown" || event.key === "PageDown") {
         event.preventDefault();
-        const next = itemsRef.current[activeRef.current + 1];
-        if (next) beginShortPlayback(next.id);
         scrollToIndex(activeRef.current + 1);
       } else if (event.key === "ArrowUp" || event.key === "PageUp") {
         event.preventDefault();
-        const next = itemsRef.current[activeRef.current - 1];
-        if (next) beginShortPlayback(next.id);
         scrollToIndex(activeRef.current - 1);
       }
     };
@@ -470,16 +522,7 @@ export function ShortsPlayer({
 
   const [portalReady, setPortalReady] = useState(false);
   useEffect(() => {
-    warmShortsPlayer();
     setPortalReady(true);
-    const stop = () => stopShortPlayback();
-    const unregister = registerWatchPlayerStop(stop);
-    window.addEventListener("pagehide", stop);
-    return () => {
-      window.removeEventListener("pagehide", stop);
-      unregister();
-      stop();
-    };
   }, []);
 
   const backHref = back?.href ?? "/";
@@ -517,19 +560,6 @@ export function ShortsPlayer({
       >
         <Box
           ref={scrollerRef}
-          onTouchEnd={(event) => {
-            const touch = event.changedTouches[0];
-            const start = touchStartRef.current;
-            touchStartRef.current = null;
-            if (!touch || !start) return;
-            const dy = touch.clientY - start;
-            if (Math.abs(dy) < 48) return;
-            const next = itemsRef.current[activeRef.current + (dy < 0 ? 1 : -1)];
-            if (next) beginShortPlayback(next.id);
-          }}
-          onTouchStart={(event) => {
-            touchStartRef.current = event.changedTouches[0]?.clientY ?? null;
-          }}
           sx={{
             height: "100%",
             overflowY: "auto",
@@ -556,7 +586,7 @@ export function ShortsPlayer({
               }}
             >
               {index === active ? (
-                <ShortsEmbed videoId={item.id} />
+                <ShortsEmbed videoId={item.id} title={item.title} />
               ) : (
                 <Box
                   component="img"
@@ -644,11 +674,7 @@ export function ShortsPlayer({
         <IconButton
           aria-label="Previous short"
           disabled={atStart}
-          onClick={() => {
-            const next = itemsRef.current[active - 1];
-            if (next) beginShortPlayback(next.id);
-            scrollToIndex(active - 1);
-          }}
+          onClick={() => scrollToIndex(active - 1)}
           sx={{ color: "#fff", bgcolor: "#1C1C1E", "&:hover": { bgcolor: "#1C1C1E" } }}
         >
           <KeyboardArrowUpIcon />
@@ -656,11 +682,7 @@ export function ShortsPlayer({
         <IconButton
           aria-label="Next short"
           disabled={atEnd}
-          onClick={() => {
-            const next = itemsRef.current[active + 1];
-            if (next) beginShortPlayback(next.id);
-            scrollToIndex(active + 1);
-          }}
+          onClick={() => scrollToIndex(active + 1)}
           sx={{ color: "#fff", bgcolor: "#1C1C1E", "&:hover": { bgcolor: "#1C1C1E" } }}
         >
           <KeyboardArrowDownIcon />

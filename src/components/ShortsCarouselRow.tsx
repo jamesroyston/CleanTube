@@ -4,13 +4,11 @@ import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardActionArea from "@mui/material/CardActionArea";
 import Link from "next/link";
-import { useEffect } from "react";
 
 import { ForYouVideoCardMenu } from "@/components/ForYouVideoCardMenu";
 import { ShortsCardCaption } from "@/components/ShortsCardCaption";
 import type { VideoSummary } from "@/components/VideoSummary";
 import { YouTubeThumbnailImage } from "@/components/YouTubeThumbnailImage";
-import { beginShortPlayback, warmShortsPlayer } from "@/lib/shortsAutoplay";
 import { shortsPlayerHref, storeForYouShortsQueue } from "@/lib/shortsQueue";
 import { watchNavigationCaptureHandlers } from "@/lib/watchReturnNavigation";
 
@@ -29,10 +27,6 @@ export function ShortsCarouselRow({
   forYouMenu = false,
   onDismissFromForYou,
 }: ShortsCarouselRowProps) {
-  useEffect(() => {
-    warmShortsPlayer();
-  }, []);
-
   if (videos.length === 0) return null;
 
   const queue = videos.map((video) => ({
@@ -80,7 +74,6 @@ export function ShortsCarouselRow({
                 storeForYouShortsQueue(queue);
                 watchNavigationCaptureHandlers(video.id).onPointerDown();
               }}
-              onClick={() => beginShortPlayback(video.id)}
               sx={{ touchAction: "manipulation" }}
             >
               <Box sx={{ position: "relative", aspectRatio: "9 / 16", bgcolor: "action.hover" }}>
