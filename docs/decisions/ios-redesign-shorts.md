@@ -43,7 +43,7 @@ Channel and search grids stay denser for shorts (`xs: 6` and up). They sit on th
 
 ## Boot
 
-There is no boot splash. A solid status band (`.ct-ios-status-header`) fills the top inset with the header color. Do not add `#ct-boot`, `data-boot-ready`, `data-boot-pending`, `-webkit-background-clip: text`, or a full-screen panel that slides across the page. Those made the whole screen look like a gray wave. Do not cover the reel with a splash or a transparent animated overlay.
+There is no boot splash and no status-bar strip. The solid inset band did not change the iOS blur. Do not add `#ct-boot`, `.ct-ios-status-header`, `data-boot-ready`, `data-boot-pending`, `-webkit-background-clip: text`, or a full-screen panel that slides across the page. Those made the whole screen look like a gray wave. Do not cover the reel with a splash or a transparent animated overlay.
 
 ## What rebase picks up with no shorts edits
 
