@@ -65,7 +65,7 @@ export function ShortsCarouselRow({
             position: "relative",
           }}
         >
-          <Card variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
+          <Card variant="outlined" sx={{ borderRadius: "12px", overflow: "hidden" }}>
             <CardActionArea
               component={Link}
               href={shortsPlayerHref(video.id, { fromForYou: true })}

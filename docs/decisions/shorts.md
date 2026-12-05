@@ -16,7 +16,9 @@ A video is a short when `kind` is `"short"` or `durationFormatted` is the legacy
 
 `Innertube.getShortsVideoInfo(videoId)` loads `/reel/reel_watch_sequence`. `watch_next_feed` is the next shorts, and `getWatchNextContinuation()` extends that page. The route `GET /api/shorts/[id]/sequence` returns those ids. A `video:` continuation starts a new sequence at the last short, because the library keeps the raw reel cursor private. This is YouTube's anonymous swipe-next chain for that short, not the signed-in YouTube home shelf and not the For You ranker. The normal watch-next sidebar is still long-form only.
 
-Playback is a YouTube embed in a 9:16 frame with `autoplay=1` and no mute flag. The player also sends play, unmute, and full volume when the iframe loads. Leaving the player pauses and blanks that frame so audio does not continue on the previous page. Reaching the end of a short does not advance; the viewer swipes. CleanTube does not download streams. Shorts do not write Continue Watching.
+The active slide mounts `lite-youtube` and calls `activate()` as soon as it mounts, the same way the watch player starts. `autoplay=1` is in the embed params and the attached player is set to full volume. There is no second tap-to-play gate. Leaving the player stops and blanks that frame so audio does not continue. Reaching the end of a short does not advance; the viewer swipes. CleanTube does not download streams. Shorts do not write Continue Watching.
+
+Portrait watch keeps the sheet on `main`. Shorts do not hide the portrait watch header or add a second on-video back swipe.
 
 The browse app bar is hidden on `/shorts/` and on the portrait watch page. Portrait watch pads the page by at least 59px (or the real safe-area inset when that is larger), because `env(safe-area-inset-top)` is often 0 while the Dynamic Island still covers the top of the screen. A back control sits on the video, and a downward swipe on the player, while the page is at the top, goes back. The shorts player uses the same top floor.
 

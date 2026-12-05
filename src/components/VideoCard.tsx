@@ -59,6 +59,7 @@ export function VideoCard({
         height: "100%",
         display: "flex",
         flexDirection: "column",
+        ...(short ? { borderRadius: "12px" } : {}),
         ...(carousel
           ? {
               touchAction: "pan-x pan-y",

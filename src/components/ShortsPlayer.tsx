@@ -25,6 +25,11 @@ import {
 } from "@/lib/watchPlayerLifecycle";
 import { readFetchJson } from "@/lib/fetchJson";
 import {
+  getAttachedLiteYoutubePlayer,
+  releaseLiteYoutubePlayer,
+} from "@/lib/youtubePlayer";
+import { ensurePlayerVolume100 } from "@/lib/youtubePlayerControls";
+import {
   CT_SAFE_BOTTOM,
   CT_SAFE_TOP,
   PORTRAIT_ISLAND_TOP,
@@ -33,6 +38,8 @@ import { readForYouShortsQueue, type StoredShort } from "@/lib/shortsQueue";
 import { toVideoSummaries } from "@/lib/serializeVideo";
 import type { ChannelVideosPage } from "@/lib/youtubeTypes";
 import type { ShortsQueueItem, ShortsSequencePage } from "@/lib/youtubeShorts";
+
+import "lite-youtube-embed/src/lite-yt-embed.css";
 
 type ShortsPlayerProps = {
   videoId: string;
@@ -108,92 +115,86 @@ async function fetchSequence(
   return payload;
 }
 
-function embedSrc(videoId: string, origin: string): string {
-  const params = new URLSearchParams({
-    autoplay: "1",
-    playsinline: "1",
-    rel: "0",
-    modestbranding: "1",
-    enablejsapi: "1",
-    origin,
-  });
-  return `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?${params.toString()}`;
-}
-
-function postToFrame(frame: HTMLIFrameElement, payload: unknown) {
-  frame.contentWindow?.postMessage(JSON.stringify(payload), "*");
-}
+const SHORTS_EMBED_PARAMS = "autoplay=1&playsinline=1&rel=0&modestbranding=1";
 
 /** iOS keeps audio after a YouTube iframe is removed unless it is stopped and blanked first. */
-function silenceYoutubeFrame(frame: HTMLIFrameElement | null) {
-  if (!frame) return;
-  for (const func of ["pauseVideo", "mute", "stopVideo"]) {
-    postToFrame(frame, {
-      event: "command",
-      func,
-      args: [],
-      channel: "widget",
-    });
+function silenceShort(root: HTMLElement | null) {
+  const lite = root?.querySelector("lite-youtube") as
+    | (HTMLElement & { getYTPlayer?: () => Promise<YT.Player | undefined> })
+    | null;
+  const iframe = root?.querySelector("iframe");
+  if (lite && typeof lite.getYTPlayer === "function") {
+    void lite
+      .getYTPlayer()
+      .then((player) => releaseLiteYoutubePlayer(player))
+      .catch(() => undefined);
   }
-  frame.src = "about:blank";
+  if (iframe) iframe.src = "about:blank";
 }
 
-function ShortsEmbed({
-  videoId,
-  origin,
-  title,
-}: {
-  videoId: string;
-  origin: string;
-  title: string;
-}) {
-  const frameRef = useRef<HTMLIFrameElement | null>(null);
+function ShortsEmbed({ videoId, title }: { videoId: string; title: string }) {
+  const shellRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const stop = () => silenceYoutubeFrame(frameRef.current);
+    let cancelled = false;
+    const stop = () => silenceShort(shellRef.current);
     const unregister = registerWatchPlayerStop(stop);
     window.addEventListener("pagehide", stop);
+    void import("lite-youtube-embed/src/lite-yt-embed.js").then(async () => {
+      if (cancelled) return;
+      const el = shellRef.current?.querySelector("lite-youtube") as
+        | (HTMLElement & { activate?: () => void })
+        | null;
+      if (el && !el.classList.contains("lyt-activated")) {
+        el.activate?.();
+      }
+      const player = await getAttachedLiteYoutubePlayer(shellRef.current, 4000);
+      if (cancelled || !player) return;
+      ensurePlayerVolume100(player);
+    });
     return () => {
+      cancelled = true;
       window.removeEventListener("pagehide", stop);
       unregister();
       stop();
     };
-  }, []);
+  }, [videoId]);
 
   return (
     <Box
-      component="iframe"
-      title={title}
-      src={embedSrc(videoId, origin)}
-      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-      allowFullScreen
-      ref={frameRef}
-      onLoad={(event) => {
-        const frame = event.currentTarget;
-        const command = (func: string, args: unknown[] = []) =>
-          postToFrame(frame, {
-            event: "command",
-            func,
-            args,
-            id: videoId,
-            channel: "widget",
-          });
-        postToFrame(frame, {
-          event: "listening",
-          id: videoId,
-          channel: "widget",
-        });
-        command("playVideo");
-        command("unMute");
-        command("setVolume", [100]);
-      }}
+      ref={shellRef}
       sx={{
         width: "100%",
         height: "100%",
-        border: 0,
         bgcolor: "#000",
+        "& lite-youtube": {
+          width: "100%",
+          height: "100%",
+          maxWidth: "none",
+          display: "block",
+          aspectRatio: "auto",
+          backgroundColor: "#000",
+        },
+        "& lite-youtube::after": {
+          display: "none",
+          paddingBottom: 0,
+        },
+        "& lite-youtube > iframe": {
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+        },
       }}
-    />
+    >
+      <lite-youtube
+        videoid={videoId}
+        title={title}
+        params={SHORTS_EMBED_PARAMS}
+        {...{ "js-api": "" }}
+        style={{ width: "100%", height: "100%", display: "block" }}
+      />
+    </Box>
   );
 }
 
@@ -487,8 +488,6 @@ export function ShortsPlayer({
 
   if (!portalReady) return null;
 
-  const embedOrigin = window.location.origin;
-
   return createPortal(
     <Box
       sx={{
@@ -543,11 +542,7 @@ export function ShortsPlayer({
               }}
             >
               {index === active ? (
-                <ShortsEmbed
-                  videoId={item.id}
-                  origin={embedOrigin}
-                  title={item.title}
-                />
+                <ShortsEmbed videoId={item.id} title={item.title} />
               ) : (
                 <Box
                   component="img"
@@ -570,7 +565,7 @@ export function ShortsPlayer({
                   pointerEvents: "none",
                 }}
               >
-                <Typography sx={{ fontWeight: 700, lineHeight: 1.3 }}>
+                <Typography sx={{ color: "#fff", fontWeight: 700, lineHeight: 1.3 }}>
                   {item.title}
                 </Typography>
                 {item.channelId ? (
@@ -581,7 +576,7 @@ export function ShortsPlayer({
                     sx={{
                       display: "inline-block",
                       mt: 0.5,
-                      color: "common.white",
+                      color: "#fff",
                       textDecoration: "none",
                       pointerEvents: "auto",
                       fontWeight: 600,
@@ -590,7 +585,7 @@ export function ShortsPlayer({
                     {item.channelName}
                   </Typography>
                 ) : (
-                  <Typography sx={{ mt: 0.5, fontWeight: 600 }}>
+                  <Typography sx={{ mt: 0.5, color: "#fff", fontWeight: 600 }}>
                     {item.channelName}
                   </Typography>
                 )}
@@ -609,9 +604,9 @@ export function ShortsPlayer({
             position: "absolute",
             top: 8,
             left: 8,
-            color: "common.white",
-            bgcolor: "rgba(0,0,0,0.45)",
-            "&:hover": { bgcolor: "rgba(0,0,0,0.65)" },
+            color: "#fff",
+            bgcolor: "#1C1C1E",
+            "&:hover": { bgcolor: "#1C1C1E" },
           }}
         >
           <ArrowBackIcon />
@@ -634,7 +629,7 @@ export function ShortsPlayer({
           aria-label="Previous short"
           disabled={atStart}
           onClick={() => scrollToIndex(active - 1)}
-          sx={{ color: "common.white", bgcolor: "rgba(255,255,255,0.08)" }}
+          sx={{ color: "#fff", bgcolor: "#1C1C1E", "&:hover": { bgcolor: "#1C1C1E" } }}
         >
           <KeyboardArrowUpIcon />
         </IconButton>
@@ -642,7 +637,7 @@ export function ShortsPlayer({
           aria-label="Next short"
           disabled={atEnd}
           onClick={() => scrollToIndex(active + 1)}
-          sx={{ color: "common.white", bgcolor: "rgba(255,255,255,0.08)" }}
+          sx={{ color: "#fff", bgcolor: "#1C1C1E", "&:hover": { bgcolor: "#1C1C1E" } }}
         >
           <KeyboardArrowDownIcon />
         </IconButton>
