@@ -13,6 +13,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { alpha } from "@mui/material/styles";
 import Link from "next/link";
+import { useEffect } from "react";
 
 import type { VideoSummary } from "@/components/VideoSummary";
 import {
@@ -23,6 +24,7 @@ import { ForYouVideoCardMenu } from "@/components/ForYouVideoCardMenu";
 import { ShortsCardCaption } from "@/components/ShortsCardCaption";
 import { WatchLaterCardButton } from "@/components/WatchLaterCardButton";
 import { YouTubeThumbnailImage } from "@/components/YouTubeThumbnailImage";
+import { beginShortPlayback, warmShortsPlayer } from "@/lib/shortsAutoplay";
 import { shortsPlayerHref } from "@/lib/shortsQueue";
 import { isShortVideo } from "@/lib/youtubeTypes";
 import { watchNavigationCaptureHandlers } from "@/lib/watchReturnNavigation";
@@ -51,6 +53,10 @@ export function VideoCard({
     ? shortsPlayerHref(video.id, { channelId: shortsChannelId })
     : watchHref;
 
+  useEffect(() => {
+    if (short) warmShortsPlayer();
+  }, [short]);
+
   return (
     <Card
       id={`search-video-${video.id}`}
@@ -73,6 +79,7 @@ export function VideoCard({
           component={Link}
           href={href}
           {...watchNavigationCaptureHandlers(video.id)}
+          onClick={short ? () => beginShortPlayback(video.id) : undefined}
           sx={{
             display: "flex",
             flexDirection: "column",
