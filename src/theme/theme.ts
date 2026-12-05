@@ -569,17 +569,12 @@ export function createAppTheme(options: CreateAppThemeOptions = {}) {
       },
       MuiSkeleton: {
         defaultProps: {
-          /** A page of pulsing or waving blocks reads as one full-screen sweep. */
-          animation: false,
+          /** Pulse each placeholder. Do not use `wave`; that sweep escaped the block. */
+          animation: "pulse",
         },
         styleOverrides: {
           root: ({ theme }) => ({
             backgroundColor: theme.vars.palette.fill,
-            animation: "none",
-            "&::before, &::after": {
-              animation: "none",
-              content: "none",
-            },
           }),
           rectangular: {
             borderRadius: 12,

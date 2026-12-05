@@ -23,60 +23,11 @@ html[data-theme="light"] {
   --ct-status-fill: #f2f2f7;
 }
 
-/**
- * A screen of pulsing skeleton blocks reads as one transparent wave over the
- * page, including the background. Keep the placeholders flat.
- */
-.MuiSkeleton-root,
-.MuiSkeleton-root::before,
-.MuiSkeleton-root::after {
-  animation: none !important;
-}
-
-.MuiSkeleton-root::after {
-  content: none !important;
-}
-
-/**
- * Solid band in the status-bar inset, the same fill as the app bar.
- * Uses `--ct-safe-top` (not the raw env inset) so the band stays as tall as
- * the header padding when iOS reports a zero top inset. Fixed so it does not
- * push the page down.
- */
-@media (display-mode: standalone),
-  (display-mode: fullscreen),
-  (display-mode: minimal-ui) {
-  .ct-ios-status-header {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    z-index: 3500;
-    height: var(--ct-safe-top, env(safe-area-inset-top, 0px));
-    background-color: var(--mui-palette-glass, var(--ct-status-fill));
-    pointer-events: none;
-  }
-}
-
-html[data-app-shell="1"] .ct-ios-status-header {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 3500;
-  height: var(--ct-safe-top, env(safe-area-inset-top, 0px));
-  background-color: var(--mui-palette-glass, var(--ct-status-fill));
-  pointer-events: none;
-}
-
 html[data-watch-sheet="1"] [data-browse-header],
 html[data-watch-sheet="1"] [data-mobile-chrome] {
   visibility: hidden;
 }
 
-/**
- * First paint, before React. Covers the blank frame while the app hydrates.
- */
 /**
  * iOS standalone PWAs with `viewport-fit=cover` and `black-translucent` report
  * `100dvh`, `100svh`, and the initial containing block (`height: 100%`) short

@@ -16,6 +16,7 @@ The redesign on `main` is system blue on softened black and white, and the syste
 - The bottom title gradient stays a solid black fade. Do not add `backdrop-filter` there. The picture is a cross-origin iframe, so a blur would not frost the video and would cost a full-width layer on every slide.
 - Title and channel stay white on that fade. `text.secondary` is for pages, not for type on top of video.
 - One iframe for the active slide. Neighbors stay thumbnails. Do not keep the For You carousels mounted under the portal.
+- A video opened from the app starts playing on its own. `LiteYouTubeEmbed` calls `activate()` when the element mounts. The active Shorts slide should do the same. Do not add a second tap-to-play gate.
 
 ## Cards
 
@@ -27,7 +28,7 @@ Set shorts card radius in pixels (`borderRadius: "12px"`). `borderRadius: 2` in 
 
 The scrolling caption on the thumbnail can stay. Do not add blur or glass behind it. Reduced motion already stops the loop.
 
-Loading placeholders are static. `MuiSkeleton` has `animation: false` so a page of blocks does not pulse or wave as one sweep. Do not set `animation="wave"` or `animation="pulse"` on Shorts skeletons.
+Loading placeholders use MUI’s default pulse on each block. Do not set `animation="wave"`. That sweep was escaping the placeholder and reading as a gray band across the whole page.
 
 Channel and search grids stay denser for shorts (`xs: 6` and up). They sit on the grouped page color like every other card. No separate shorts palette.
 
@@ -42,7 +43,7 @@ Channel and search grids stay denser for shorts (`xs: 6` and up). They sit on th
 
 ## Boot
 
-There is no boot splash. Do not add `#ct-boot`, `data-boot-ready`, or `data-boot-pending`. Do not cover the reel with a splash or a transparent animated overlay. Do not use `-webkit-background-clip: text` or a full-screen panel that slides across the page. On iOS those made the whole screen look like a gray wave, including the background and the cards. For You loading placeholders are static skeletons, not a page-wide animation.
+There is no boot splash and no iOS blur workaround. Do not add `#ct-boot`, `data-boot-ready`, `data-boot-pending`, `-webkit-background-clip: text`, a fixed status-bar strip, or a full-screen panel that slides across the page. On iOS those made the whole screen look like a gray wave. Do not cover the reel with a splash or a transparent animated overlay.
 
 ## What rebase picks up with no shorts edits
 

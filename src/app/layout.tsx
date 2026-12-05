@@ -62,7 +62,6 @@ export default function RootLayout({
         />
       </head>
       <body style={{ margin: 0 }}>
-        <header className="ct-ios-status-header" aria-hidden="true" />
         <Suspense fallback={<RootLayoutFallback>{children}</RootLayoutFallback>}>
           <RootLayoutDynamic>{children}</RootLayoutDynamic>
         </Suspense>

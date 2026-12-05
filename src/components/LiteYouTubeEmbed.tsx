@@ -450,6 +450,12 @@ export function LiteYouTubeEmbed({
     void (async () => {
       const root = shellRef.current;
       if (!root) return;
+      const initial = root.querySelector("lite-youtube") as
+        | (HTMLElement & { activate?: () => void })
+        | null;
+      if (initial && !initial.classList.contains("lyt-activated")) {
+        initial.activate?.();
+      }
       for (let i = 0; i < 80 && !cancelled; i++) {
         const el = root.querySelector("lite-youtube");
         if (
