@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 
 /**
- * A thin bar around the screen edge for the first paint only. It unmounts
- * once the page shell is on screen. It does not wait for feeds or skeletons.
+ * A 3px bar along the top edge for the first paint only. It is not a
+ * full-screen layer: on iOS that made the page look like it was waving.
+ * It unmounts once the page shell is on screen.
  */
 export function BootSplash() {
   const [visible, setVisible] = useState(true);
@@ -33,15 +34,5 @@ export function BootSplash() {
 
   if (!visible) return null;
 
-  return (
-    <svg
-      id="ct-boot"
-      role="status"
-      aria-label="Loading CleanTube"
-      width="100%"
-      height="100%"
-    >
-      <rect pathLength={100} />
-    </svg>
-  );
+  return <div id="ct-boot" role="status" aria-label="Loading CleanTube" />;
 }

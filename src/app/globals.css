@@ -119,40 +119,33 @@ html[data-watch-sheet="1"] [data-mobile-chrome] {
  */
 #ct-boot {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
   z-index: 5000;
-  width: 100%;
-  height: 100%;
+  width: 40%;
+  height: 3px;
   pointer-events: none;
+  background: #ff453a;
+  animation: ct-boot-edge 0.9s ease-in-out infinite;
 }
 
-#ct-boot rect {
-  x: 1.5px;
-  y: 1.5px;
-  width: calc(100% - 3px);
-  height: calc(100% - 3px);
-  fill: none;
-  stroke: #ff453a;
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-dasharray: 18 82;
-  animation: ct-boot-edge 1.15s linear infinite;
-}
-
-html[data-theme="light"] #ct-boot rect {
-  stroke: #ff3b30;
+html[data-theme="light"] #ct-boot {
+  background: #ff3b30;
 }
 
 @keyframes ct-boot-edge {
-  to {
-    stroke-dashoffset: -100;
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #ct-boot rect {
+  #ct-boot {
     animation: none;
-    stroke-dasharray: none;
+    width: 100%;
   }
 }
 
