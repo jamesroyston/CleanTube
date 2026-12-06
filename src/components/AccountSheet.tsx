@@ -63,8 +63,6 @@ export function AccountSheetProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<AccountSheetView>("menu");
   const entryRef = useRef<AccountSheetView>("menu");
-  const pathname = usePathname();
-  const pathRef = useRef(pathname);
 
   const openAccountSheet = useCallback((next: AccountSheetView = "menu") => {
     entryRef.current = next;
@@ -75,12 +73,6 @@ export function AccountSheetProvider({ children }: { children: ReactNode }) {
   const closeAccountSheet = useCallback(() => {
     setOpen(false);
   }, []);
-
-  useEffect(() => {
-    if (pathRef.current === pathname) return;
-    pathRef.current = pathname;
-    setOpen(false);
-  }, [pathname]);
 
   const value = useMemo(
     () => ({ openAccountSheet, closeAccountSheet }),
@@ -121,6 +113,8 @@ function AccountSheetPanel({
   onClose: () => void;
   onShowSettings: () => void;
 }) {
+  const pathname = usePathname();
+  const pathRef = useRef(pathname);
   const panelRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef({
     active: false,
@@ -137,6 +131,16 @@ function AccountSheetPanel({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+
+  /**
+   * Pathname is read only while the sheet is mounted. Reading it from the
+   * provider runs during the root loading fallback and fails the static build.
+   */
+  useEffect(() => {
+    if (pathRef.current === pathname) return;
+    pathRef.current = pathname;
+    onClose();
+  }, [pathname, onClose]);
 
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
