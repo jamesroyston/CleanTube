@@ -32,6 +32,10 @@ Loading placeholders use MUI’s default pulse on each block. Do not set `animat
 
 Channel and search grids stay denser for shorts (`xs: 6` and up). They sit on the grouped page color like every other card. No separate shorts palette.
 
+## Landscape
+
+The phone rail stays on the right in both rotations. The watch picture is centered on the screen either way. It clears the Dynamic Island and the rail, and it only gets shorter when the island and the rail are on the same side and a full-height picture would not fit. The rail background runs to the screen edge behind the island, so that band is not a second color. There is no on-screen build hash.
+
 ## Chrome when rebasing
 
 `cursor/shorts-player-e812` hides the header on `/shorts/` and on portrait `/watch/`, and hides the bottom nav on `/shorts/`.

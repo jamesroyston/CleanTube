@@ -15,6 +15,13 @@ export const watchPlayerShellSx = {
   position: "relative",
   overflow: "hidden",
   isolation: "isolate",
+  /**
+   * iOS paints the YouTube iframe at the window size and does not clip that
+   * iframe to `overflow: hidden`, so the picture steals taps on the sheet
+   * handle. A transform plus clip-path keeps the hits inside this shell.
+   */
+  transform: "translateZ(0)",
+  clipPath: "inset(0)",
   zIndex: 0,
   [MOBILE_LANDSCAPE]: {
     position: "fixed",

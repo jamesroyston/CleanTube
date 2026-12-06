@@ -136,6 +136,11 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
       window.setTimeout(dismiss, 240);
       return;
     }
+    /** A tap on the handle, not only on the 5px pill, closes the sheet. */
+    if (!drag.moved) {
+      dismiss();
+      return;
+    }
     panel.style.transition = `transform 0.35s ${SHEET_EASE}`;
     panel.style.transform = "translate3d(0, 0, 0)";
     panel.addEventListener("transitionend", clearPanelTransform, { once: true });
@@ -197,11 +202,26 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
         }}
       >
         <Box
+          role="button"
+          tabIndex={0}
+          aria-label="Close"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              dismiss();
+            }
+          }}
           sx={{
+            /**
+             * Above the scrolling player. An oversized YouTube iframe is
+             * composited on top of later siblings and swallows taps on the pill.
+             */
+            position: "relative",
+            zIndex: 5,
             flexShrink: 0,
             display: "flex",
             alignItems: "center",
@@ -209,39 +229,28 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
             bgcolor: "glass",
             pt: CT_SAFE_TOP,
             pb: 1,
+            minHeight: `calc(${CT_SAFE_TOP} + 44px)`,
             touchAction: "none",
+            border: 0,
+            color: "inherit",
+            cursor: "pointer",
             [MOBILE_LANDSCAPE]: { display: "none" },
           }}
         >
           <Box
-            component="button"
-            type="button"
-            aria-label="Close"
-            onClick={() => {
-              if (dragRef.current.moved) {
-                dragRef.current.moved = false;
-                return;
-              }
-              dismiss();
-            }}
+            aria-hidden
             sx={{
               width: 36,
               height: 5,
-              p: 0,
-              border: 0,
               borderRadius: 999,
               bgcolor: "text.disabled",
-              position: "relative",
-              "&::before": {
-                content: '""',
-                position: "absolute",
-                inset: "-16px -28px",
-              },
             }}
           />
         </Box>
         <Box
           sx={{
+            position: "relative",
+            zIndex: 0,
             flex: 1,
             minHeight: 0,
             overflowY: "auto",

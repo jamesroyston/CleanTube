@@ -10,7 +10,6 @@ import Tooltip from "@mui/material/Tooltip";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
-import { BuildStampDebug } from "@/components/BuildStampDebug";
 import { CleanTubeLogo } from "@/components/CleanTubeLogo";
 import { WatchHeaderBackButton } from "@/components/WatchHeaderBackButton";
 import { useSearchOverlay } from "@/context/SearchOverlayContext";
@@ -69,7 +68,10 @@ export function LandscapeNavRail() {
           top: 0,
           right: 0,
           bottom: 0,
-          /** 56px icon column; watch CSS stretches the rail to the screen edge. */
+          /**
+           * 56px icon column. When the island is on the right, landscape CSS
+           * widens this box to the screen edge; icons stay in this column.
+           */
           width: LANDSCAPE_RAIL_CONTENT,
           pt: `max(16px, ${CT_SAFE_TOP})`,
           pb: `max(16px, ${CT_SAFE_BOTTOM})`,
@@ -82,7 +84,6 @@ export function LandscapeNavRail() {
           zIndex: (t) => t.zIndex.drawer + 2,
           overflowY: "auto",
           overscrollBehavior: "contain",
-          /** Stamp sits at the bottom of this column. */
           justifyContent: "flex-start",
         },
       }}
@@ -181,7 +182,6 @@ export function LandscapeNavRail() {
           </IconButton>
         </Tooltip>
       </Box>
-      <BuildStampDebug />
     </Box>
   );
 }
