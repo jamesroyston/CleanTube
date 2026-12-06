@@ -179,6 +179,14 @@ export function LiteYouTubeEmbed({
   const playingRef = useRef(false);
   /** User explicitly paused; do not resume on tab return or player remount. */
   const userPausedRef = useRef(false);
+  /** App was backgrounded. The pause that follows is the OS, not the user. */
+  const pausedForHideRef = useRef(false);
+  /** Resume playback when the app becomes visible again. */
+  const resumeOnShowRef = useRef(false);
+  /** Ignore the pause event iOS delivers just after returning to the app. */
+  const ignorePauseUntilRef = useRef(0);
+  /** When the user pause was recorded, so a background pause can be told apart. */
+  const userPauseAtRef = useRef(0);
   const recordProgressRef = useRef<
     (opts?: {
       force?: boolean;
@@ -426,7 +434,15 @@ export function LiteYouTubeEmbed({
       }
       playingRef.current = false;
       if (state === YT.PlayerState.PAUSED) {
+        if (
+          document.visibilityState === "hidden" ||
+          pausedForHideRef.current ||
+          Date.now() < ignorePauseUntilRef.current
+        ) {
+          return;
+        }
         userPausedRef.current = true;
+        userPauseAtRef.current = Date.now();
       }
       if (state === YT.PlayerState.PAUSED || state === YT.PlayerState.ENDED) {
         void recordProgressRef.current({
@@ -501,6 +517,17 @@ export function LiteYouTubeEmbed({
             /* not ready */
           }
           playingRef.current = false;
+        } else if (
+          resumeOnShowRef.current &&
+          document.visibilityState === "visible"
+        ) {
+          try {
+            player.playVideo();
+          } catch {
+            /* not ready */
+          }
+          resumeOnShowRef.current = false;
+          playingRef.current = true;
         }
         onPlayerApiReady?.(true);
         const shell = shellRef.current;
@@ -552,28 +579,33 @@ export function LiteYouTubeEmbed({
       void recordProgressRef.current({ force: true, syncCloud: true });
     };
 
-    const playerLooksAlive = () => {
-      const player = ytPlayerRef.current;
-      if (!isYoutubePlayerAttached(player)) return false;
-      try {
-        player.getPlayerState();
-        return true;
-      } catch {
-        return false;
-      }
-    };
-
     let recoverTimer = 0;
-    const recoverIfDead = () => {
+    const resumeAfterShow = () => {
       window.clearTimeout(recoverTimer);
-      /**
-       * Fullscreen scrubbing can make a player read fail for a moment. Wait
-       * and re-check so we don't tear the iframe down and force a rebuffer.
-       */
       recoverTimer = window.setTimeout(() => {
         if (document.visibilityState !== "visible") return;
         if (document.fullscreenElement) return;
-        if (playerLooksAlive()) return;
+        if (userPausedRef.current || !resumeOnShowRef.current) return;
+        const player = ytPlayerRef.current;
+        if (isYoutubePlayerAttached(player)) {
+          const saved = lastRecordedSecondsRef.current;
+          const t = readPlayerCurrentTime(player);
+          try {
+            if (saved > 1 && (t == null || t + 1.5 < saved)) {
+              player.seekTo(saved, true);
+            }
+          } catch {
+            /* keep the current frame */
+          }
+          try {
+            player.playVideo();
+            playingRef.current = true;
+            resumeOnShowRef.current = false;
+          } catch {
+            /* iframe is still in the page; don't replace it with the poster */
+          }
+          return;
+        }
         if (
           !playerApiReadyRef.current &&
           !isLiteYoutubeElementActivated(shellRef.current)
@@ -588,35 +620,48 @@ export function LiteYouTubeEmbed({
         ytPlayerRef.current = null;
         playerApiReadyRef.current = false;
         onPlayerApiReady?.(false);
-        playingRef.current = false;
         attachFailRef.current = 0;
         setPlayerGeneration((g) => g + 1);
-      }, 700);
+      }, 300);
     };
 
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
+        pausedForHideRef.current = true;
+        if (
+          userPausedRef.current &&
+          Date.now() - userPauseAtRef.current < 1000
+        ) {
+          userPausedRef.current = false;
+        }
+        resumeOnShowRef.current = !userPausedRef.current;
         flush();
         return;
       }
-      recoverIfDead();
+      pausedForHideRef.current = false;
+      ignorePauseUntilRef.current = Date.now() + 1200;
+      resumeAfterShow();
     };
 
     const onPageHide = () => {
+      pausedForHideRef.current = true;
+      if (playingRef.current && !userPausedRef.current) {
+        resumeOnShowRef.current = true;
+      }
       flush();
     };
 
-    const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted || !playerLooksAlive()) {
-        recoverIfDead();
-      }
+    const onPageShow = () => {
+      pausedForHideRef.current = false;
+      ignorePauseUntilRef.current = Date.now() + 1200;
+      resumeAfterShow();
     };
 
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("pagehide", onPageHide);
     window.addEventListener("pageshow", onPageShow);
     if ("onresume" in document) {
-      document.addEventListener("resume", recoverIfDead);
+      document.addEventListener("resume", resumeAfterShow);
     }
 
     return () => {
@@ -625,7 +670,7 @@ export function LiteYouTubeEmbed({
       window.removeEventListener("pagehide", onPageHide);
       window.removeEventListener("pageshow", onPageShow);
       if ("onresume" in document) {
-        document.removeEventListener("resume", recoverIfDead);
+        document.removeEventListener("resume", resumeAfterShow);
       }
     };
   }, [ready, videoId, onPlayerApiReady]);

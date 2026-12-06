@@ -12,8 +12,8 @@ import Tooltip from "@mui/material/Tooltip";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useState } from "react";
 
+import { isYoutubePlayerAttached } from "@/lib/youtubePlayer";
 import {
-  isPlayerPlaying,
   resolveLiteYoutubePlayer,
   SEEK_STEP_SEC,
   toggleMute,
@@ -37,10 +37,9 @@ export function WatchPlayerToolbar({
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
 
-  const syncFromPlayer = useCallback(async () => {
+  const syncMute = useCallback(async () => {
     const player = await resolveLiteYoutubePlayer(playerShellRef.current);
     if (!player) return;
-    setPlaying(isPlayerPlaying(player));
     try {
       setMuted(player.isMuted());
     } catch {
@@ -53,19 +52,58 @@ export function WatchPlayerToolbar({
       const player = await resolveLiteYoutubePlayer(playerShellRef.current);
       if (!player) return;
       await fn(player);
-      void syncFromPlayer();
+      void syncMute();
     },
-    [playerShellRef, syncFromPlayer],
+    [playerShellRef, syncMute],
   );
 
   useEffect(() => {
     if (!playerApiReady) return;
-    void syncFromPlayer();
-    const id = window.setInterval(() => {
-      void syncFromPlayer();
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [playerApiReady, syncFromPlayer]);
+    let cancelled = false;
+    let player: YT.Player | null = null;
+    const applyState = (state: number) => {
+      if (state === YT.PlayerState.PLAYING || state === YT.PlayerState.BUFFERING) {
+        setPlaying(true);
+        return;
+      }
+      if (
+        state === YT.PlayerState.PAUSED ||
+        state === YT.PlayerState.ENDED ||
+        state === YT.PlayerState.CUED ||
+        state === YT.PlayerState.UNSTARTED
+      ) {
+        setPlaying(false);
+      }
+    };
+    const onState = (event: YT.OnStateChangeEvent) => {
+      applyState(event.data);
+    };
+    void (async () => {
+      const resolved = await resolveLiteYoutubePlayer(playerShellRef.current);
+      if (cancelled || !resolved) return;
+      player = resolved;
+      try {
+        player.addEventListener("onStateChange", onState);
+        applyState(player.getPlayerState());
+      } catch {
+        /* not ready */
+      }
+      try {
+        setMuted(player.isMuted());
+      } catch {
+        setMuted(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      if (!isYoutubePlayerAttached(player)) return;
+      try {
+        player.removeEventListener("onStateChange", onState);
+      } catch {
+        /* already gone */
+      }
+    };
+  }, [playerApiReady, playerShellRef]);
 
   return (
     <Stack
@@ -99,7 +137,10 @@ export function WatchPlayerToolbar({
       <Tooltip title={playing ? "Pause" : "Play"}>
         <IconButton
           aria-label={playing ? "Pause" : "Play"}
-          onClick={() => void withPlayer((p) => togglePlayPause(p))}
+          onClick={() => {
+            setPlaying((isPlaying) => !isPlaying);
+            void withPlayer((p) => togglePlayPause(p));
+          }}
           sx={{
             width: 64,
             height: 64,

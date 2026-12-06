@@ -106,6 +106,31 @@ export function syncLandscapeIslandSide(): void {
 const PORTRAIT_TOP_MAX = 62;
 const PORTRAIT_TOP_FALLBACK = 59;
 const LANDSCAPE_ISLAND_FALLBACK = 59;
+/** A real landscape island inset. Larger reads are a stale rotation value. */
+const LANDSCAPE_ISLAND_MAX = 80;
+
+/**
+ * Width of the physical screen in CSS pixels. iOS keeps `screen.width` as the
+ * portrait edge, so the long side is the landscape width.
+ */
+function screenCssLongSide(): number {
+  const screenW = window.screen?.width ?? 0;
+  const screenH = window.screen?.height ?? 0;
+  const longSide = Math.max(screenW, screenH, window.innerWidth || 0);
+  const dpr = window.devicePixelRatio || 1;
+  return longSide > 2000 ? longSide / dpr : longSide;
+}
+
+/**
+ * Landscape watch uses `viewport-fit=auto`, which already ends the layout
+ * viewport at the island — but only on one rotation. Subtracting the island
+ * again on that side makes the picture narrower than the other way around.
+ */
+function layoutAlreadyExcludesIsland(): boolean {
+  const full = screenCssLongSide();
+  const inner = window.innerWidth || full;
+  return full - inner > 24;
+}
 
 /**
  * iOS reports the island inset on both landscape edges, and after rotation it
@@ -131,9 +156,14 @@ export function applySafeAreaCssVars(): void {
 
   if (landscape) {
     const side = landscapeIslandSide();
-    const island = Math.max(LANDSCAPE_ISLAND_FALLBACK, left, right);
-    islandLeft = side === "left" ? island : 0;
-    islandRight = side === "right" ? island : 0;
+    const measured = Math.max(left, right);
+    const island =
+      measured >= 30 && measured <= LANDSCAPE_ISLAND_MAX
+        ? measured
+        : LANDSCAPE_ISLAND_FALLBACK;
+    const alreadyExcluded = layoutAlreadyExcludesIsland();
+    islandLeft = !alreadyExcluded && side === "left" ? island : 0;
+    islandRight = !alreadyExcluded && side === "right" ? island : 0;
     sat = top >= 1 && top <= 24 ? top : 0;
     sab = bottom >= 1 && bottom <= 34 ? bottom : standalone ? 21 : 0;
     sal = islandLeft;

@@ -177,11 +177,9 @@ html[data-mobile-experience="1"] [data-browse-header] .MuiToolbar-root {
    * One island edge only. iOS reports the inset on both sides; the
    * `data-island-side` attribute says which edge is real.
    *
-   * The player is centered on the screen in both rotations. It stays full
-   * height when that fits between the island and the rail, and shrinks only
-   * as far as it must so it does not slide under either one. Centering inside
-   * the leftover slot instead pushed the picture left whenever both the rail
-   * and the island were on the right.
+   * The picture is the largest 16:9 that fits between the island and the
+   * rail, then centered in that space. Shrinking it further to sit on the
+   * screen center made the island-on-the-right rotation narrower.
    */
   html {
     --ct-rail: 56px;
@@ -191,15 +189,11 @@ html[data-mobile-experience="1"] [data-browse-header] .MuiToolbar-root {
     --ct-land-slot-right: calc(var(--ct-rail) + var(--ct-island-right));
     --ct-land-slot-w: calc(100vw - var(--ct-land-slot-left) - var(--ct-land-slot-right));
     --ct-land-slot-h: 100dvh;
-    --ct-screen-center: calc(100vw / 2);
-    --ct-safe-right-edge: calc(100vw - var(--ct-rail) - var(--ct-island-right));
-    --ct-land-video-w: min(
-      calc(var(--ct-land-slot-h) * 16 / 9),
-      calc(2 * (var(--ct-screen-center) - var(--ct-island-left))),
-      calc(2 * (var(--ct-safe-right-edge) - var(--ct-screen-center)))
-    );
+    --ct-land-video-w: min(var(--ct-land-slot-w), calc(var(--ct-land-slot-h) * 16 / 9));
     --ct-land-video-h: calc(var(--ct-land-video-w) * 9 / 16);
-    --ct-land-video-left: calc(var(--ct-screen-center) - (var(--ct-land-video-w) / 2));
+    --ct-land-video-left: calc(
+      var(--ct-land-slot-left) + (var(--ct-land-slot-w) - var(--ct-land-video-w)) / 2
+    );
     --ct-land-video-top: calc((var(--ct-land-slot-h) - var(--ct-land-video-h)) / 2);
   }
   html[data-island-side="left"] {

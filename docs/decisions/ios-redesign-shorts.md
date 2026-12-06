@@ -17,6 +17,7 @@ The redesign on `main` is system blue on softened black and white, and the syste
 - Title and channel stay white on that fade. `text.secondary` is for pages, not for type on top of video.
 - One iframe for the active slide. Neighbors stay thumbnails. Do not keep the For You carousels mounted under the portal.
 - A video opened from the app starts playing on its own. `LiteYouTubeEmbed` calls `activate()` when the element mounts. The active Shorts slide should do the same. Do not add a second tap-to-play gate.
+- Backgrounding the app is not a user pause. Coming back should keep playing from the saved time. Do not tear the iframe down and show the poster, or the next tap starts the video over.
 
 ## Cards
 
