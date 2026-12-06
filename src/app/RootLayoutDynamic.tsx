@@ -3,6 +3,7 @@ import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
 import { cookies, headers } from "next/headers";
 import { AppProviders } from "@/app/providers";
 import { SerwistRegistration } from "@/components/SerwistRegistration";
+import { AccountSheetProvider } from "@/components/AccountSheet";
 import { CloudLibraryProvider } from "@/context/CloudLibraryContext";
 import {
   LIBRARY_SIDEBAR_COLLAPSED_COOKIE,
@@ -69,7 +70,7 @@ export async function RootLayoutDynamic({ children }: RootLayoutDynamicProps) {
     <>
       <InitColorSchemeScript
         attribute="data-theme"
-        defaultMode={initialTheme.mode}
+        defaultMode={initialTheme.preference}
         modeStorageKey={THEME_MODE_STORAGE_KEY}
       />
       <SerwistRegistration>
@@ -83,7 +84,9 @@ export async function RootLayoutDynamic({ children }: RootLayoutDynamicProps) {
           librarySidebarHasCookie={librarySidebarHasCookie}
           watchNarrowPlayerLayoutHasCookie={watchNarrowPlayerLayoutHasCookie}
         >
-          <CloudLibraryProvider>{children}</CloudLibraryProvider>
+          <CloudLibraryProvider>
+            <AccountSheetProvider>{children}</AccountSheetProvider>
+          </CloudLibraryProvider>
         </AppProviders>
       </SerwistRegistration>
       <Analytics />

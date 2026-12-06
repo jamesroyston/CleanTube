@@ -1,22 +1,18 @@
 "use client";
 
-import DarkModeIcon from "@mui/icons-material/DarkMode";
-import LightModeIcon from "@mui/icons-material/LightMode";
 import Box from "@mui/material/Box";
 import Divider from "@mui/material/Divider";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
-import ListItemButton from "@mui/material/ListItemButton";
-import ListItemIcon from "@mui/material/ListItemIcon";
-import ListItemText from "@mui/material/ListItemText";
 import ListSubheader from "@mui/material/ListSubheader";
 import Paper from "@mui/material/Paper";
 import Switch from "@mui/material/Switch";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
-import { LogoConceptsPreview } from "@/components/LogoConceptsPreview";
+
 import { MobilePageHeader } from "@/components/MobilePageHeader";
-import { PwaInstallButton } from "@/components/PwaInstallButton";
 import {
   useThemeMode,
   useWatchCommentsVisible,
@@ -25,9 +21,17 @@ import {
 } from "@/app/providers";
 import { useCloudLibrary } from "@/context/CloudLibraryContext";
 import { useCompactMainPaddingBottom } from "@/hooks/useAppShellViewport";
-export function SettingsPageClient() {
+import type { ThemePreference } from "@/lib/themePersistence";
+
+const APPEARANCE_OPTIONS: { value: ThemePreference; label: string }[] = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+];
+
+export function SettingsPageClient({ embedded = false }: { embedded?: boolean }) {
   const mainPaddingBottom = useCompactMainPaddingBottom(24);
-  const { mode, toggleMode } = useThemeMode();
+  const { preference, setPreference } = useThemeMode();
   const { visible: commentsVisible, setWatchCommentsVisible } =
     useWatchCommentsVisible();
   const { visible: upNextVisible, setWatchUpNextVisible } =
@@ -40,32 +44,56 @@ export function SettingsPageClient() {
     <Box
       sx={{
         width: "100%",
-        maxWidth: 480,
+        maxWidth: embedded ? "none" : 480,
         mx: "auto",
-        pb: mainPaddingBottom ?? 3,
+        pb: embedded ? 1 : (mainPaddingBottom ?? 3),
       }}
     >
-      <MobilePageHeader title="Settings" backHref="/account" backLabel="Back to account" />
+      {embedded ? null : (
+        <MobilePageHeader
+          title="Settings"
+          backHref="/account"
+          backLabel="Back to account"
+        />
+      )}
 
-      <ListSubheader disableSticky component="div" sx={{ px: 2 }}>
+      <ListSubheader disableSticky component="div" sx={{ px: embedded ? 0 : 2 }}>
         Appearance
       </ListSubheader>
-      <List component={Paper} variant="outlined" disablePadding sx={{ mb: 3 }}>
-        <ListItemButton onClick={toggleMode}>
-          <ListItemIcon>
-            {mode === "dark" ? (
-              <LightModeIcon />
-            ) : (
-              <DarkModeIcon />
-            )}
-          </ListItemIcon>
-          <ListItemText
-            primary={mode === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-          />
-        </ListItemButton>
-      </List>
+      <ToggleButtonGroup
+        exclusive
+        fullWidth
+        value={preference}
+        onChange={(_, next: ThemePreference | null) => {
+          if (next) setPreference(next);
+        }}
+        aria-label="Appearance"
+        sx={{
+          mb: 1,
+          "& .MuiToggleButton-root": {
+            textTransform: "none",
+            fontWeight: 600,
+            color: "text.secondary",
+            borderColor: "divider",
+          },
+          "& .MuiToggleButton-root.Mui-selected": {
+            color: "text.primary",
+            bgcolor: "fill",
+            "&:hover": { bgcolor: "fill" },
+          },
+        }}
+      >
+        {APPEARANCE_OPTIONS.map((option) => (
+          <ToggleButton key={option.value} value={option.value}>
+            {option.label}
+          </ToggleButton>
+        ))}
+      </ToggleButtonGroup>
+      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 3, px: embedded ? 0 : 2 }}>
+        System follows the device appearance, including changes made in iOS Settings.
+      </Typography>
 
-      <ListSubheader disableSticky component="div" sx={{ px: 2 }}>
+      <ListSubheader disableSticky component="div" sx={{ px: embedded ? 0 : 2 }}>
         Watch page
       </ListSubheader>
       <Paper variant="outlined" sx={{ mb: 3, overflow: "hidden" }}>
@@ -164,15 +192,6 @@ export function SettingsPageClient() {
           </ListItem>
         </List>
       </Paper>
-
-      <LogoConceptsPreview />
-
-      <ListSubheader disableSticky component="div" sx={{ px: 2 }}>
-        App
-      </ListSubheader>
-      <List component={Paper} variant="outlined" disablePadding sx={{ mb: 3 }}>
-        <PwaInstallButton />
-      </List>
 
       <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
         {canPersistLibrary

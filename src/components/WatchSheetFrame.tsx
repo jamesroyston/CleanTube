@@ -1,9 +1,12 @@
 "use client";
 
+import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined";
 import Box from "@mui/material/Box";
+import IconButton from "@mui/material/IconButton";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
+import { useAccountSheet } from "@/components/AccountSheet";
 import { resolveWatchBackTarget } from "@/hooks/useWatchBackTarget";
 import { useCompactViewport } from "@/hooks/useCompactViewport";
 import { shouldReplaceWatchBackNavigation } from "@/lib/appShellNavigation";
@@ -30,6 +33,7 @@ export function WatchSheetFrame({ children }: { children: React.ReactNode }) {
 
 function WatchSheet({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const { openAccountSheet } = useAccountSheet();
   const panelRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef({
     active: false,
@@ -202,19 +206,6 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
         }}
       >
         <Box
-          role="button"
-          tabIndex={0}
-          aria-label="Close"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              dismiss();
-            }
-          }}
           sx={{
             /**
              * Above the scrolling player. An oversized YouTube iframe is
@@ -225,27 +216,62 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
             flexShrink: 0,
             display: "flex",
             alignItems: "center",
-            justifyContent: "center",
             bgcolor: "glass",
             pt: CT_SAFE_TOP,
             pb: 1,
+            px: 0.5,
             minHeight: `calc(${CT_SAFE_TOP} + 44px)`,
-            touchAction: "none",
-            border: 0,
-            color: "inherit",
-            cursor: "pointer",
             [MOBILE_LANDSCAPE]: { display: "none" },
           }}
         >
+          <Box sx={{ width: 44, flexShrink: 0 }} />
           <Box
-            aria-hidden
-            sx={{
-              width: 36,
-              height: 5,
-              borderRadius: 999,
-              bgcolor: "text.disabled",
+            role="button"
+            tabIndex={0}
+            aria-label="Close"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerUp}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                dismiss();
+              }
             }}
-          />
+            sx={{
+              flex: 1,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              alignSelf: "stretch",
+              minHeight: 44,
+              touchAction: "none",
+              border: 0,
+              color: "inherit",
+              cursor: "pointer",
+              bgcolor: "transparent",
+            }}
+          >
+            <Box
+              aria-hidden
+              sx={{
+                width: 36,
+                height: 5,
+                borderRadius: 999,
+                bgcolor: "text.disabled",
+              }}
+            />
+          </Box>
+          <IconButton
+            aria-label="Account and settings"
+            aria-haspopup="dialog"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={() => openAccountSheet()}
+            sx={{ width: 44, height: 44, flexShrink: 0 }}
+          >
+            <AccountCircleOutlinedIcon />
+          </IconButton>
         </Box>
         <Box
           sx={{

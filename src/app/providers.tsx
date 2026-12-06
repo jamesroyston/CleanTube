@@ -26,13 +26,14 @@ import { createIdbSwrProvider } from "@/lib/swrIdbProvider";
 import {
   type InitialThemeSettings,
   type ThemeMode,
+  type ThemePreference,
   LEGACY_THEME_DARK_PRESET_COOKIE,
   LEGACY_THEME_DARK_PRESET_STORAGE_KEY,
   LEGACY_THEME_LIGHT_PRESET_COOKIE,
   LEGACY_THEME_LIGHT_PRESET_STORAGE_KEY,
   THEME_MODE_COOKIE,
   THEME_MODE_STORAGE_KEY,
-  normalizeThemeMode,
+  normalizeThemePreference,
 } from "@/lib/themePersistence";
 import {
   LIBRARY_SIDEBAR_COLLAPSED_STORAGE_KEY,
@@ -49,8 +50,10 @@ import { themeStorageManager } from "@/lib/themeStorageManager";
 import { createAppTheme } from "@/theme/theme";
 
 type ThemeContextValue = {
+  /** Resolved light or dark, including when the preference is system. */
   mode: ThemeMode;
-  toggleMode: () => void;
+  preference: ThemePreference;
+  setPreference: (next: ThemePreference) => void;
   setMode: (m: ThemeMode) => void;
 };
 
@@ -88,20 +91,13 @@ type LibrarySidebarCollapsedContextValue = {
 const LibrarySidebarCollapsedContext =
   createContext<LibrarySidebarCollapsedContextValue | null>(null);
 
-function readStoredThemeMode(): ThemeMode | undefined {
+function readStoredThemePreference(): ThemePreference | undefined {
   if (typeof window === "undefined") return undefined;
   try {
-    return normalizeThemeMode(localStorage.getItem(THEME_MODE_STORAGE_KEY));
+    return normalizeThemePreference(localStorage.getItem(THEME_MODE_STORAGE_KEY));
   } catch {
     return undefined;
   }
-}
-
-function systemThemeMode(): ThemeMode {
-  if (typeof window === "undefined") return "dark";
-  return window.matchMedia("(prefers-color-scheme: light)").matches
-    ? "light"
-    : "dark";
 }
 
 function writeThemeCookie(name: string, value: string): void {
@@ -235,13 +231,6 @@ export function useLibrarySidebarCollapsed() {
   return ctx;
 }
 
-function resolveThemeMode(
-  mode: ReturnType<typeof useColorScheme>["mode"],
-  fallback: ThemeMode,
-): ThemeMode {
-  return mode === "light" || mode === "dark" ? mode : fallback;
-}
-
 function ThemeModeBridge({
   children,
   initialTheme,
@@ -249,9 +238,18 @@ function ThemeModeBridge({
   children: React.ReactNode;
   initialTheme: InitialThemeSettings;
 }) {
-  const { mode: colorSchemeMode, setMode: setColorSchemeMode } =
-    useColorScheme();
-  const mode = resolveThemeMode(colorSchemeMode, initialTheme.mode);
+  const {
+    mode: storedMode,
+    systemMode,
+    setMode: setColorSchemeMode,
+  } = useColorScheme();
+  const preference: ThemePreference =
+    storedMode === "light" || storedMode === "dark" || storedMode === "system"
+      ? storedMode
+      : initialTheme.preference;
+  const active = preference === "system" ? systemMode : preference;
+  const mode: ThemeMode =
+    active === "light" || active === "dark" ? active : initialTheme.mode;
 
   useEffect(() => {
     clearLegacyThemeStorage();
@@ -259,11 +257,18 @@ function ThemeModeBridge({
 
   useEffect(() => {
     if (initialTheme.hasStoredCookie) return;
-    const stored = readStoredThemeMode() ?? systemThemeMode();
+    const stored = readStoredThemePreference() ?? "system";
     setColorSchemeMode(stored);
     writeThemeCookie(THEME_MODE_COOKIE, stored);
     writeThemeStorage(THEME_MODE_STORAGE_KEY, stored);
   }, [initialTheme.hasStoredCookie, setColorSchemeMode]);
+
+  const setPreference = useCallback(
+    (next: ThemePreference) => {
+      setColorSchemeMode(next);
+    },
+    [setColorSchemeMode],
+  );
 
   const setMode = useCallback(
     (next: ThemeMode) => {
@@ -272,17 +277,14 @@ function ThemeModeBridge({
     [setColorSchemeMode],
   );
 
-  const toggleMode = useCallback(() => {
-    setMode(mode === "dark" ? "light" : "dark");
-  }, [mode, setMode]);
-
   const value = useMemo(
     () => ({
       mode,
-      toggleMode,
+      preference,
+      setPreference,
       setMode,
     }),
-    [mode, toggleMode, setMode],
+    [mode, preference, setPreference, setMode],
   );
 
   return (
@@ -424,7 +426,7 @@ export function AppProviders({
     <AppRouterCacheProvider options={{ key: "mui" }}>
       <ThemeProvider
         theme={theme}
-        defaultMode={initialTheme.mode}
+        defaultMode={initialTheme.preference}
         modeStorageKey={THEME_MODE_STORAGE_KEY}
         storageManager={themeStorageManager}
         disableTransitionOnChange

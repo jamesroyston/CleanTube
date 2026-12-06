@@ -23,6 +23,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
+import { useAccountSheet } from "@/components/AccountSheet";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
 import { useCloudLibrary } from "@/context/CloudLibraryContext";
 import { useCompactMainPaddingBottom } from "@/hooks/useAppShellViewport";
@@ -38,6 +39,7 @@ export function AccountPageClient() {
   const mainPaddingBottom = useCompactMainPaddingBottom(24);
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { openAccountSheet } = useAccountSheet();
   const { user, isCloudConfigured, canPersistLibrary, signOutUser, authStatus } =
     useCloudLibrary();
 
@@ -154,13 +156,13 @@ export function AccountPageClient() {
           </ListItemButton>
         )}
         <Divider component="li" />
-        <ListItemButton component={Link} href="/settings">
+        <ListItemButton onClick={() => openAccountSheet("settings")}>
           <ListItemIcon>
             <SettingsOutlinedIcon />
           </ListItemIcon>
           <ListItemText
             primary="Settings"
-            secondary="Theme, watch page, and app preferences"
+            secondary="Theme and watch page"
           />
         </ListItemButton>
         <Divider component="li" />

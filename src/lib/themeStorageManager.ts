@@ -1,7 +1,7 @@
 import type { StorageManager } from "@mui/material/styles";
 
 import {
-  normalizeThemeMode,
+  normalizeThemePreference,
   THEME_MODE_COOKIE,
 } from "@/lib/themePersistence";
 
@@ -24,7 +24,7 @@ export const themeStorageManager: StorageManager = ({ key, storageWindow }) => {
       if (!storage) return defaultValue;
       try {
         const raw = storage.getItem(key);
-        return normalizeThemeMode(raw) ?? defaultValue;
+        return normalizeThemePreference(raw) ?? defaultValue;
       } catch {
         return defaultValue;
       }

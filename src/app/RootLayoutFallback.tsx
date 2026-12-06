@@ -2,6 +2,7 @@ import { Analytics } from "@vercel/analytics/next";
 import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
 import { AppProviders } from "@/app/providers";
 import { SerwistRegistration } from "@/components/SerwistRegistration";
+import { AccountSheetProvider } from "@/components/AccountSheet";
 import { CloudLibraryProvider } from "@/context/CloudLibraryContext";
 import {
   createInitialThemeSettings,
@@ -19,7 +20,7 @@ export function RootLayoutFallback({ children }: RootLayoutFallbackProps) {
     <>
       <InitColorSchemeScript
         attribute="data-theme"
-        defaultMode={defaultTheme.mode}
+        defaultMode={defaultTheme.preference}
         modeStorageKey={THEME_MODE_STORAGE_KEY}
       />
       <SerwistRegistration>
@@ -37,7 +38,9 @@ export function RootLayoutFallback({ children }: RootLayoutFallbackProps) {
           librarySidebarHasCookie={false}
           watchNarrowPlayerLayoutHasCookie={false}
         >
-          <CloudLibraryProvider>{children}</CloudLibraryProvider>
+          <CloudLibraryProvider>
+            <AccountSheetProvider>{children}</AccountSheetProvider>
+          </CloudLibraryProvider>
         </AppProviders>
       </SerwistRegistration>
       <Analytics />

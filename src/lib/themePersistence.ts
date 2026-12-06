@@ -9,7 +9,16 @@ export const LEGACY_THEME_LIGHT_PRESET_COOKIE = "cleantube-theme-light-preset";
 
 export type ThemeMode = "light" | "dark";
 
+/** `system` follows the device appearance. Light and dark stay fixed. */
+export type ThemePreference = ThemeMode | "system";
+
 export type InitialThemeSettings = {
+  /** Stored choice. System resolves to light or dark on the device. */
+  preference: ThemePreference;
+  /**
+   * Light or dark for the server render. System has no device preference
+   * here, so the first paint uses dark until the boot script resolves it.
+   */
   mode: ThemeMode;
   hasStoredCookie: boolean;
 };
@@ -20,12 +29,21 @@ export function normalizeThemeMode(
   return value === "light" || value === "dark" ? value : undefined;
 }
 
+export function normalizeThemePreference(
+  value: string | null | undefined,
+): ThemePreference | undefined {
+  if (value === "system") return "system";
+  return normalizeThemeMode(value);
+}
+
 export function createInitialThemeSettings(input: {
   mode?: string | null;
   hasStoredCookie?: boolean;
 }): InitialThemeSettings {
+  const preference = normalizeThemePreference(input.mode) ?? "system";
   return {
-    mode: normalizeThemeMode(input.mode) ?? "dark",
+    preference,
+    mode: preference === "system" ? "dark" : preference,
     hasStoredCookie: input.hasStoredCookie === true,
   };
 }

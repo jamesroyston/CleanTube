@@ -57,7 +57,7 @@ export default function RootLayout({
         />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var m=localStorage.getItem("cleantube-theme")||"dark";var t=m;if(m==="system"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}if(t!=="light"&&t!=="dark")t="dark";var root=document.documentElement;root.setAttribute("data-theme",t);root.style.backgroundColor=t==="light"?"#F2F2F7":"#141416";}catch(e){}})();`,
+            __html: `(function(){try{var m=localStorage.getItem("cleantube-theme")||"system";var t=m;if(m==="system"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}if(t!=="light"&&t!=="dark")t="dark";var root=document.documentElement;root.setAttribute("data-theme",t);root.style.backgroundColor=t==="light"?"#F2F2F7":"#141416";}catch(e){}})();`,
           }}
         />
       </head>

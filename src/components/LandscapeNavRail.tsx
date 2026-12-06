@@ -12,6 +12,7 @@ import { usePathname, useRouter } from "next/navigation";
 
 import { CleanTubeLogo } from "@/components/CleanTubeLogo";
 import { WatchHeaderBackButton } from "@/components/WatchHeaderBackButton";
+import { useAccountSheet } from "@/components/AccountSheet";
 import { useSearchOverlay } from "@/context/SearchOverlayContext";
 import { useWatchBackTarget } from "@/hooks/useWatchBackTarget";
 import {
@@ -52,6 +53,7 @@ export function LandscapeNavRail() {
   const pathname = usePathname();
   const router = useRouter();
   const { openSearchOverlay } = useSearchOverlay();
+  const { openAccountSheet } = useAccountSheet();
   const watchBack = useWatchBackTarget();
   const active = bottomNavValueFromPathname(pathname);
 
@@ -170,12 +172,9 @@ export function LandscapeNavRail() {
         <Tooltip title="Account" placement="left">
           <IconButton
             aria-label="Account"
+            aria-haspopup="dialog"
             aria-current={active === "account" ? "page" : undefined}
-            onClick={() => {
-              if (pathname.startsWith("/auth")) return;
-              stopActiveWatchPlayer();
-              navigateAppPath(router, "/account", pathname);
-            }}
+            onClick={() => openAccountSheet()}
             sx={active === "account" ? RAIL_BUTTON_ACTIVE_SX : RAIL_BUTTON_SX}
           >
             <AccountCircleOutlinedIcon />
