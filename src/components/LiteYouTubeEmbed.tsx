@@ -16,6 +16,7 @@ import {
 } from "@/lib/cloudLibrary/sync";
 import { useGlobalYoutubeShortcuts } from "@/hooks/useGlobalYoutubeShortcuts";
 import {
+  captionsEnabled,
   ensurePlayerVolume100,
   suppressDefaultCaptions,
   resyncPlayerSize,
@@ -48,11 +49,11 @@ const POST_BUFFER_SAMPLE_DELAY_MS = 1_500;
 /** Swallow lite-youtube's remount autoplay long enough to re-apply a user pause. */
 const REMOUNT_PAUSE_HOLD_MS = 750;
 /**
- * YouTube may enable captions when the module loads, slightly after the player
- * is ready. Keep forcing them off only through that startup, then leave the
- * CC button and `c` shortcut as the opt-in.
+ * YouTube applies the account "always show captions" default when the module
+ * loads, which can be several seconds after the player is ready. Force them
+ * off through that window. After it, the CC button and `c` shortcut stay opt-in.
  */
-const CAPTION_OPT_IN_GRACE_MS = 1_500;
+const CAPTION_FORCE_OFF_MS = 8_000;
 
 let liteYtLoad: Promise<unknown> | null = null;
 let liteYtModuleReady = false;
@@ -269,7 +270,6 @@ export function LiteYouTubeEmbed({
   params.set("enablejsapi", "1");
   params.set("color", "red");
   params.set("cc_load_policy", "0");
-  params.set("cc_lang_pref", "en");
   if (iframeStart != null) params.set("start", String(iframeStart));
 
   const recordProgress = useCallback(
@@ -387,12 +387,20 @@ export function LiteYouTubeEmbed({
     }, REMOUNT_PAUSE_HOLD_MS);
 
     const captionDeadlineRef = { current: 0 };
+    let captionsOptedIn = false;
     let suppressingCaptions = false;
     const captionTimers: number[] = [];
-    const onApiChange = () => {
-      if (suppressingCaptions || Date.now() > captionDeadlineRef.current) return;
-      const player = attachedPlayer;
-      if (!isYoutubePlayerAttached(player)) return;
+    const onCaptionKey = (event: KeyboardEvent) => {
+      if (event.key === "c" || event.key === "C") captionsOptedIn = true;
+    };
+    const forceCaptionsOff = (player: YT.Player) => {
+      if (
+        captionsOptedIn ||
+        Date.now() > captionDeadlineRef.current ||
+        !isYoutubePlayerAttached(player)
+      ) {
+        return;
+      }
       suppressingCaptions = true;
       try {
         suppressDefaultCaptions(player);
@@ -400,11 +408,17 @@ export function LiteYouTubeEmbed({
         suppressingCaptions = false;
       }
     };
+    const onApiChange = () => {
+      const player = attachedPlayer;
+      if (!isYoutubePlayerAttached(player)) return;
+      forceCaptionsOff(player);
+    };
 
     const onStateChange = (event: YT.OnStateChangeEvent) => {
       const player = attachedPlayer;
       if (!isYoutubePlayerAttached(player)) return;
       const state = event.data;
+      forceCaptionsOff(player);
       if (state === YT.PlayerState.BUFFERING) {
         /**
          * Scrubbing and rebuffering both report BUFFERING. Reading the
@@ -498,15 +512,16 @@ export function LiteYouTubeEmbed({
         attachFailRef.current = 0;
         ensurePlayerVolume100(player);
         ensureYoutubeIframeAllowsPiP(player);
-        captionDeadlineRef.current = Date.now() + CAPTION_OPT_IN_GRACE_MS;
-        suppressDefaultCaptions(player);
+        captionDeadlineRef.current = Date.now() + CAPTION_FORCE_OFF_MS;
+        forceCaptionsOff(player);
         player.addEventListener("onApiChange", onApiChange);
-        for (const delay of [400, 1200]) {
+        window.addEventListener("keydown", onCaptionKey);
+        for (const delay of [400, 1200, 2500, 5000]) {
           captionTimers.push(
             window.setTimeout(() => {
-              if (cancelled || Date.now() > captionDeadlineRef.current) return;
+              if (cancelled) return;
               if (!isYoutubePlayerAttached(player)) return;
-              suppressDefaultCaptions(player);
+              if (captionsEnabled(player)) forceCaptionsOff(player);
             }, delay),
           );
         }
@@ -546,6 +561,7 @@ export function LiteYouTubeEmbed({
       cancelled = true;
       window.clearTimeout(clearHoldPause);
       for (const timer of captionTimers) window.clearTimeout(timer);
+      window.removeEventListener("keydown", onCaptionKey);
       if (attachedPlayer && isYoutubePlayerAttached(attachedPlayer)) {
         try {
           attachedPlayer.removeEventListener("onStateChange", onStateChange);
