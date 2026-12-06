@@ -4,10 +4,7 @@ import Button from "@mui/material/Button";
 import Snackbar from "@mui/material/Snackbar";
 import { usePathname, useRouter } from "next/navigation";
 
-import {
-  BOTTOM_NAV_FLOAT_GAP_PX,
-  BOTTOM_NAV_HEIGHT_PX,
-} from "@/lib/compactLayout";
+import { BOTTOM_NAV_HEIGHT_PX } from "@/lib/compactLayout";
 import { useEffect, useLayoutEffect, useState } from "react";
 
 import { useSearchOverlay } from "@/context/SearchOverlayContext";
@@ -105,7 +102,7 @@ export function ResumeLastVideoToast() {
       }
       sx={{
         bottom: {
-          xs: `calc(${BOTTOM_NAV_HEIGHT_PX + BOTTOM_NAV_FLOAT_GAP_PX + 16}px + env(safe-area-inset-bottom, 0px))`,
+          xs: `calc(${BOTTOM_NAV_HEIGHT_PX + 12}px + env(safe-area-inset-bottom, 0px))`,
           sm: 24,
         },
       }}
