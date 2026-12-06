@@ -14,10 +14,11 @@ import { useSearchOverlay } from "@/context/SearchOverlayContext";
 import { useCompactViewport } from "@/hooks/useCompactViewport";
 import { navigateAppPath } from "@/lib/appShellNavigation";
 import {
+  BOTTOM_NAV_BOTTOM_INSET,
   BOTTOM_NAV_FLOAT_GAP_PX,
   BOTTOM_NAV_HEIGHT_PX,
 } from "@/lib/compactLayout";
-import { MOBILE_LANDSCAPE, SAFE_BOTTOM } from "@/lib/mobileLandscape";
+import { MOBILE_LANDSCAPE } from "@/lib/mobileLandscape";
 import { bottomNavValueFromPathname } from "@/lib/mobileNavRoutes";
 import { stopActiveWatchPlayer } from "@/lib/watchPlayerLifecycle";
 
@@ -56,7 +57,7 @@ export function MobileBottomNav() {
         zIndex: theme.zIndex.drawer,
         px: 2,
         pt: `${BOTTOM_NAV_FLOAT_GAP_PX}px`,
-        pb: `max(8px, ${SAFE_BOTTOM})`,
+        pb: BOTTOM_NAV_BOTTOM_INSET,
         boxSizing: "border-box",
         pointerEvents: "none",
         bgcolor: "transparent",

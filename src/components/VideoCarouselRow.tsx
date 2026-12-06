@@ -9,6 +9,21 @@ import { VideoCard } from "@/components/VideoResultsGrid";
 
 const CARD_WIDTH = { xs: 280, sm: 300 };
 
+/**
+ * Cancel the page gutter so the scroller reaches the screen edge, and in
+ * landscape the right-hand rail. The inline padding stays on this scroller:
+ * the first card lines up with the section title, and the space after the
+ * last card is the only thing keeping that card off the rail.
+ *
+ * Phone landscape is at least the `sm` breakpoint, where the container gutter
+ * grows from 16px to 24px. Stopping the bleed at `sm` left that gutter as a
+ * permanent gap on the rail's left.
+ */
+const CAROUSEL_EDGE = {
+  mx: { xs: -2, sm: -3 },
+  px: { xs: 2, sm: 3 },
+} as const;
+
 type VideoCarouselRowProps = {
   videos: VideoSummary[];
   /** Accessible name for the scroll region (e.g. section title). */
@@ -45,9 +60,8 @@ export function VideoCarouselRow({
         scrollSnapType: "x proximity",
         touchAction: "pan-x pan-y",
         pb: 0.5,
-        mx: { xs: -2, sm: 0 },
-        px: { xs: 2, sm: 0 },
-        scrollPaddingInline: { xs: 16, sm: 0 },
+        ...CAROUSEL_EDGE,
+        scrollPaddingInline: { xs: 16, sm: 24 },
       }}
     >
       {videos.map((video) => (
@@ -103,8 +117,7 @@ export function VideoCarouselRowSkeleton({ cardCount = 4 }: { cardCount?: number
         display: "flex",
         gap: 2.5,
         overflowX: "hidden",
-        mx: { xs: -2, sm: 0 },
-        px: { xs: 2, sm: 0 },
+        ...CAROUSEL_EDGE,
       }}
     >
       {Array.from({ length: cardCount }, (_, i) => (
