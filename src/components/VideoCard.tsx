@@ -20,8 +20,11 @@ import {
   VideoCardThumbnailWithProgress,
 } from "@/components/VideoCardThumbnailWithProgress";
 import { ForYouVideoCardMenu } from "@/components/ForYouVideoCardMenu";
+import { ShortsCardCaption } from "@/components/ShortsCardCaption";
 import { WatchLaterCardButton } from "@/components/WatchLaterCardButton";
 import { YouTubeThumbnailImage } from "@/components/YouTubeThumbnailImage";
+import { shortsPlayerHref } from "@/lib/shortsQueue";
+import { isShortVideo } from "@/lib/youtubeTypes";
 import { watchNavigationCaptureHandlers } from "@/lib/watchReturnNavigation";
 
 export type VideoCardProps = {
@@ -31,6 +34,8 @@ export type VideoCardProps = {
   /** Show for-you dismiss menu (top-right). */
   forYouMenu?: boolean;
   onDismissFromForYou?: (videoId: string) => void;
+  /** Channel whose shorts tab opened this card, so the player queues that channel. */
+  shortsChannelId?: string;
 };
 
 export function VideoCard({
@@ -38,8 +43,13 @@ export function VideoCard({
   carousel = false,
   forYouMenu = false,
   onDismissFromForYou,
+  shortsChannelId,
 }: VideoCardProps) {
   const watchHref = useVideoWatchHref(video.id);
+  const short = isShortVideo(video);
+  const href = short
+    ? shortsPlayerHref(video.id, { channelId: shortsChannelId })
+    : watchHref;
 
   return (
     <Card
@@ -49,6 +59,7 @@ export function VideoCard({
         height: "100%",
         display: "flex",
         flexDirection: "column",
+        ...(short ? { borderRadius: "12px" } : {}),
         ...(carousel
           ? {
               touchAction: "pan-x pan-y",
@@ -60,7 +71,7 @@ export function VideoCard({
       <Box sx={{ position: "relative" }}>
         <CardActionArea
           component={Link}
-          href={watchHref}
+          href={href}
           {...watchNavigationCaptureHandlers(video.id)}
           sx={{
             display: "flex",
@@ -84,21 +95,34 @@ export function VideoCard({
               component="div"
               sx={{
                 position: "relative",
-                aspectRatio: "16 / 9",
+                aspectRatio: short ? "9 / 16" : "16 / 9",
                 bgcolor: "action.hover",
               }}
             >
-              <VideoCardThumbnailWithProgress videoId={video.id}>
+              {short ? (
                 <YouTubeThumbnailImage
                   src={video.thumbnailUrl}
                   fallbacks={video.thumbnailFallbackUrls}
                   alt=""
                   fill
-                  sizes="(max-width: 600px) 100vw, (max-width: 900px) 50vw, 480px"
+                  sizes="(max-width: 600px) 50vw, 240px"
                   style={{ objectFit: "cover" }}
                 />
-              </VideoCardThumbnailWithProgress>
+              ) : (
+                <VideoCardThumbnailWithProgress videoId={video.id}>
+                  <YouTubeThumbnailImage
+                    src={video.thumbnailUrl}
+                    fallbacks={video.thumbnailFallbackUrls}
+                    alt=""
+                    fill
+                    sizes="(max-width: 600px) 100vw, (max-width: 900px) 50vw, 480px"
+                    style={{ objectFit: "cover" }}
+                  />
+                </VideoCardThumbnailWithProgress>
+              )}
             </CardMedia>
+            {short ? <ShortsCardCaption text={video.title} /> : null}
+            {short ? null : (
             <Chip
               label={video.durationFormatted}
               size="small"
@@ -117,8 +141,10 @@ export function VideoCard({
                 "& .MuiChip-label": { px: 0.75 },
               })}
             />
+            )}
           </Box>
-          <CardContent sx={{ flexGrow: 1, pt: 1.5 }}>
+          <CardContent sx={{ flexGrow: 1, pt: short ? 1 : 1.5 }}>
+            {short ? null : (
             <Typography
               variant="subtitle1"
               component="h2"
@@ -126,6 +152,7 @@ export function VideoCard({
             >
               {video.title}
             </Typography>
+            )}
             <Stack spacing={0.5}>
               <Stack direction="row" spacing={0.5} alignItems="center">
                 <PersonIcon sx={{ fontSize: 16, color: "text.secondary" }} />

@@ -9,13 +9,14 @@ import {
   getChannelPageViaDataApi,
   isYoutubeDataApiEnabled,
 } from "@/lib/youtubeDataApi";
-import { channelFeedVideoToVideoLike } from "@/lib/youtubeiAdapters";
+import { channelFeedVideoToVideoLike, channelShortToVideoLike } from "@/lib/youtubeiAdapters";
 import { getInnertube } from "@/lib/youtubeiClient";
-import type {
-  ChannelDetails,
-  ChannelSortMode,
-  ChannelVideosPage,
-  VideoLikeForSummary,
+import {
+  isShortVideo,
+  type ChannelDetails,
+  type ChannelSortMode,
+  type ChannelVideosPage,
+  type VideoLikeForSummary,
 } from "@/lib/youtubeTypes";
 
 /** InnerTube channel: one `getChannel` per normalized lookup per request (`cache`); metadata uses `getChannelDetails` only, page adds `getVideos`. */
@@ -52,6 +53,8 @@ type ChannelLike = FeedLike & {
   header?: unknown;
   title?: string;
   getVideos?: () => Promise<FeedLike>;
+  getShorts?: () => Promise<FeedLike>;
+  has_shorts?: boolean;
   getAbout?: () => Promise<unknown>;
 };
 
@@ -267,8 +270,17 @@ function detailsFromChannel(
       headerText(header, "videos_count"),
     viewCountText: text(objectValue(aboutMetadata, "view_count")),
     joinedDateText: text(objectValue(aboutMetadata, "joined_date")),
+    hasShorts: channelHasShorts(channel),
     source: "youtubei.js",
   };
+}
+
+function channelHasShorts(channel: ChannelLike): boolean {
+  try {
+    return channel.has_shorts === true;
+  } catch {
+    return false;
+  }
 }
 
 function normalizePageToken(pageToken: string | undefined): number {
@@ -326,6 +338,30 @@ function channelFeedVideoItems(feed: FeedLike): unknown[] {
   return listVideoLockups(feed);
 }
 
+function memoNodes(feed: FeedLike, nodeClass: unknown): unknown[] {
+  const memo = feed.memo;
+  if (!memo || typeof memo.getType !== "function" || !nodeClass) return [];
+  try {
+    const found = memo.getType(nodeClass);
+    return Array.isArray(found) ? found : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Shorts tab: shelf tiles first, then whatever `feed.videos` already listed. */
+function channelShortFeedItems(feed: FeedLike): unknown[] {
+  const shortsLockups = memoNodes(feed, YTNodes.ShortsLockupView);
+  const reels = memoNodes(feed, YTNodes.ReelItem);
+  const shortLockups = memoNodes(feed, YTNodes.LockupView).filter((node) => {
+    if (!node || typeof node !== "object") return false;
+    const contentType = (node as { content_type?: unknown }).content_type;
+    return contentType === "SHORTS" || contentType === "SHORT";
+  });
+  const classic = feed.videos ?? [];
+  return [...shortsLockups, ...reels, ...shortLockups, ...classic];
+}
+
 async function feedAtPage(
   initialFeed: FeedLike,
   pageNumber: number,
@@ -347,8 +383,9 @@ async function feedAtPage(
 function countUnmappedRaw(
   feed: FeedLike,
   mapItem: (item: unknown) => VideoLikeForSummary | null,
+  listItems: (feed: FeedLike) => unknown[] = channelFeedVideoItems,
 ): { raw: number; mapped: number } {
-  const items = channelFeedVideoItems(feed);
+  const items = listItems(feed);
   const raw = items.length;
   let mapped = 0;
   const seen = new Set<string>();
@@ -367,6 +404,7 @@ async function collectMappedAcrossContinuations(
   limit: number,
   mapItem: (item: unknown) => VideoLikeForSummary | null,
   maxContinuationSteps: number,
+  listItems: (feed: FeedLike) => unknown[] = channelFeedVideoItems,
 ): Promise<{
   videos: VideoLikeForSummary[];
   endFeed: FeedLike;
@@ -381,11 +419,11 @@ async function collectMappedAcrossContinuations(
   let lostItems = false;
 
   while (videos.length < limit && stepsUsed <= maxContinuationSteps) {
-    const { raw, mapped } = countUnmappedRaw(feed, mapItem);
+    const { raw, mapped } = countUnmappedRaw(feed, mapItem, listItems);
     rawItemCount += raw;
     if (raw > 0 && mapped === 0) lostItems = true;
 
-    for (const item of channelFeedVideoItems(feed)) {
+    for (const item of listItems(feed)) {
       const v = mapItem(item);
       if (v && !seen.has(v.id)) {
         seen.add(v.id);
@@ -544,7 +582,9 @@ async function getChannelVideosRobustInner({
     maxHops,
   );
 
-  const videos = collected.map((v) => withChannelName(v, details));
+  const videos = collected
+    .filter((video) => !isShortVideo(video))
+    .map((v) => withChannelName(v, details));
 
   const gridSourceLostItems = lostItems;
   if (channelVideosDebugEnabled() && rawItemCount > 0 && videos.length === 0) {
@@ -589,6 +629,7 @@ async function getChannelVideosRobustInner({
     emptyGridHint: videos.length > 0 ? "none" : emptyGridHint,
     gridPartialLoad,
     gridSourceLostItems: videos.length === 0 ? gridSourceLostItems : false,
+    tab: "videos",
   };
 }
 
@@ -605,6 +646,107 @@ export const youtubeiChannelBackend: ChannelBackend = {
     return getChannelVideosRobustInner(input);
   },
 };
+
+async function getChannelShortsRobustInner({
+  channelId,
+  pageToken,
+  limit = DEFAULT_PAGE_SIZE,
+}: {
+  channelId: string;
+  pageToken?: string;
+  limit?: number;
+}): Promise<ChannelVideosPage | null> {
+  const lookup = normalizeChannelLookup(channelId);
+  let channel: ChannelLike | null = await loadChannel(lookup);
+  if (!channel) {
+    channel = await withRetries("getChannel", () => fetchChannelRaw(lookup));
+  }
+  if (!channel) return null;
+
+  const about = await loadAbout(channel);
+  const details = detailsFromChannel(channel, about, lookup);
+  if (!details) return null;
+
+  const pageNumber = normalizePageToken(pageToken);
+  if (typeof channel.getShorts !== "function") {
+    return {
+      channel: { ...details, hasShorts: false },
+      videos: [],
+      sort: "latest",
+      pageToken: String(pageNumber),
+      emptyGridHint: "likely_empty",
+      tab: "shorts",
+    };
+  }
+
+  const shortsFeed =
+    (await withRetries("getShorts", () => channel!.getShorts!() as Promise<FeedLike>)) ??
+    null;
+  if (!shortsFeed) {
+    return {
+      channel: details,
+      videos: [],
+      sort: "latest",
+      pageToken: String(pageNumber),
+      emptyGridHint: "try_again",
+      tab: "shorts",
+    };
+  }
+
+  const { feed: pageStart, continuationFailed: pageWalkFailed } = await feedAtPage(
+    shortsFeed,
+    pageNumber,
+  );
+  const maxHops =
+    pageNumber === 1
+      ? ROBUST_PAGE1_MAX_CONTINUATIONS
+      : ROBUST_DEEP_PAGE_MAX_CONTINUATIONS;
+  const {
+    videos: collected,
+    endFeed,
+    rawItemCount,
+    lostItems,
+  } = await collectMappedAcrossContinuations(
+    pageStart,
+    limit,
+    channelShortToVideoLike,
+    maxHops,
+    channelShortFeedItems,
+  );
+
+  const videos = collected.map((video) => withChannelName(video, details));
+  const hasNext = Boolean(
+    endFeed.has_continuation && typeof endFeed.getContinuation === "function",
+  );
+  const emptyGridHint = emptyGridHintFromSignals({
+    videoCount: videos.length,
+    hasNext,
+    rawItemCount,
+    continuationFailed: pageWalkFailed,
+    lostItems,
+  });
+
+  return {
+    channel: { ...details, hasShorts: details.hasShorts || videos.length > 0 },
+    videos,
+    sort: "latest",
+    pageToken: String(pageNumber),
+    nextPageToken: hasNext ? String(pageNumber + 1) : undefined,
+    previousPageToken: pageNumber > 1 ? String(pageNumber - 1) : undefined,
+    emptyGridHint: videos.length > 0 ? "none" : emptyGridHint,
+    gridPartialLoad: pageWalkFailed || (pageNumber > 1 && videos.length === 0),
+    gridSourceLostItems: videos.length === 0 ? lostItems : false,
+    tab: "shorts",
+  };
+}
+
+export async function getChannelShortsPage(input: {
+  channelId: string;
+  pageToken?: string;
+  limit?: number;
+}): Promise<ChannelVideosPage | null> {
+  return getChannelShortsRobustInner(input);
+}
 
 export async function getChannelVideosPage(input: {
   channelId: string;
@@ -641,7 +783,7 @@ const CHANNEL_VIDEOS_CACHE_SECONDS = (() => {
 })();
 
 /** Bump when channel grid mapping or fetch semantics change (invalidates Data Cache). */
-const CHANNEL_VIDEOS_CACHE_VERSION = "v4-memo-gettype-this";
+const CHANNEL_VIDEOS_CACHE_VERSION = "v5-exclude-shorts";
 
 async function getChannelVideosPageCachedInner(input: {
   channelId: string;
@@ -691,6 +833,49 @@ export async function getChannelVideosPageCached(input: {
     });
   } catch {
     return getChannelVideosPage(input);
+  }
+}
+
+const CHANNEL_SHORTS_CACHE_VERSION = "v1";
+
+async function getChannelShortsPageCachedInner(input: {
+  channelId: string;
+  pageToken: string;
+  limit: number;
+}): Promise<ChannelVideosPage> {
+  "use cache";
+  cacheTag(
+    "cleantube-channel-shorts",
+    CHANNEL_SHORTS_CACHE_VERSION,
+    input.channelId,
+    input.pageToken,
+    String(input.limit),
+  );
+  cacheLife({ revalidate: CHANNEL_VIDEOS_CACHE_SECONDS });
+
+  const page = await getChannelShortsPage(input);
+  if (!page) throw new Error("channel_shorts_miss");
+  if (page.videos.length === 0 && page.gridSourceLostItems) {
+    throw new Error("channel_shorts_skip_cache_mapping_loss");
+  }
+  return page;
+}
+
+export async function getChannelShortsPageCached(input: {
+  channelId: string;
+  pageToken?: string;
+  limit?: number;
+}): Promise<ChannelVideosPage | null> {
+  const limit = input.limit ?? DEFAULT_PAGE_SIZE;
+  const pageKey = input.pageToken ?? "";
+  try {
+    return await getChannelShortsPageCachedInner({
+      channelId: input.channelId,
+      pageToken: pageKey,
+      limit,
+    });
+  } catch {
+    return getChannelShortsPage(input);
   }
 }
 

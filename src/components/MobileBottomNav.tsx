@@ -37,7 +37,14 @@ export function MobileBottomNav() {
     }
   }, [router]);
 
-  if (!compact || searchOverlayOpen || pathname.startsWith("/watch/")) return null;
+  if (
+    !compact ||
+    searchOverlayOpen ||
+    pathname.startsWith("/watch/") ||
+    pathname.startsWith("/shorts/")
+  ) {
+    return null;
+  }
 
   return (
     <Box

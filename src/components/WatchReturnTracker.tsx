@@ -3,6 +3,7 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { useLayoutEffect, useRef } from "react";
 
+import { isImmersivePlayerPath } from "@/lib/appShellNavigation";
 import {
   clearWatchReturnTarget,
   deriveWatchReturnTarget,
@@ -22,11 +23,11 @@ export function WatchReturnTracker() {
   useLayoutEffect(() => {
     const search = searchParams.toString();
     const current = search ? `${pathname}?${search}` : pathname;
-    const isWatch = pathname.startsWith("/watch/");
+    const isPlayer = isImmersivePlayerPath(pathname);
 
-    if (isWatch && prevFullPathRef.current) {
+    if (isPlayer && prevFullPathRef.current) {
       const prev = prevFullPathRef.current;
-      if (!prev.startsWith("/watch/")) {
+      if (!isImmersivePlayerPath(prev.split("?")[0] ?? prev)) {
         try {
           const prevUrl = new URL(prev, window.location.origin);
           const target = deriveWatchReturnTarget(
