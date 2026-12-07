@@ -9,9 +9,10 @@ import {
 } from "@/lib/mobileLandscape";
 
 /**
- * Keep `viewport-fit=cover` in landscape watch. `auto` leaves the island
- * strip outside the page, and iOS paints that strip black, darker than the
- * app background. The player is positioned clear of the island separately.
+ * Landscape watch uses `viewport-fit=auto`. With `cover`, WebKit insets the
+ * picture inside YouTube's iframe and leaves a black bar beside it, while the
+ * player chrome still fills the frame. `auto` avoids that. The island strip
+ * then sits outside the page; the picture is positioned clear of it in CSS.
  */
 function writeViewportFit(fit: "cover" | "auto") {
   const meta = document.querySelector('meta[name="viewport"]');
@@ -43,7 +44,9 @@ export function WatchLandscapeViewportFit() {
     const orientation = window.matchMedia(MOBILE_LANDSCAPE_QUERY);
     const timers: number[] = [];
     const apply = () => {
-      writeViewportFit("cover");
+      const landscapeWatch =
+        pathname.startsWith("/watch/") && orientation.matches;
+      writeViewportFit(landscapeWatch ? "auto" : "cover");
       /** iOS recomputes `env()` a frame or two after the meta changes. */
       syncMobileSafeArea();
       for (const timer of timers) window.clearTimeout(timer);
