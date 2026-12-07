@@ -18,9 +18,7 @@ import { useGlobalYoutubeShortcuts } from "@/hooks/useGlobalYoutubeShortcuts";
 import {
   captionsEnabled,
   ensurePlayerVolume100,
-  readCaptionPreference,
   suppressDefaultCaptions,
-  writeCaptionPreference,
   resyncPlayerSize,
 } from "@/lib/youtubePlayerControls";
 import {
@@ -385,7 +383,8 @@ export function LiteYouTubeEmbed({
       holdPause = false;
     }, REMOUNT_PAUSE_HOLD_MS);
 
-    let preferenceOff = readCaptionPreference() === "off";
+    /** Off for this playback only. A new video starts off again. */
+    let captionsOff = true;
     let sawOffAt = 0;
     let iframeGestureAt = 0;
     let holdSuppression = false;
@@ -406,13 +405,12 @@ export function LiteYouTubeEmbed({
         holdSuppression = false;
         if (!isYoutubePlayerAttached(player)) return;
         const on = captionsEnabled(player);
-        writeCaptionPreference(on ? "on" : "off");
-        preferenceOff = !on;
+        captionsOff = !on;
         if (!on) sawOffAt = Date.now();
       }, 400);
     };
     const forceCaptionsOff = (player: YT.Player) => {
-      if (!preferenceOff || holdSuppression || !isYoutubePlayerAttached(player)) {
+      if (!captionsOff || holdSuppression || !isYoutubePlayerAttached(player)) {
         return;
       }
       if (!captionsEnabled(player)) {
@@ -426,8 +424,7 @@ export function LiteYouTubeEmbed({
         iframeGestureAt > sawOffAt &&
         now - iframeGestureAt < CAPTION_CC_GESTURE_MS;
       if (viewerTurnedOn) {
-        writeCaptionPreference("on");
-        preferenceOff = false;
+        captionsOff = false;
         return;
       }
       suppressingCaptions = true;
@@ -546,7 +543,7 @@ export function LiteYouTubeEmbed({
         window.addEventListener("keydown", onCaptionKey);
         window.addEventListener("blur", onIframeFocus);
         captionPoll = window.setInterval(() => {
-          if (cancelled || !preferenceOff) return;
+          if (cancelled || !captionsOff) return;
           if (!isYoutubePlayerAttached(player)) return;
           forceCaptionsOff(player);
         }, 2_000);

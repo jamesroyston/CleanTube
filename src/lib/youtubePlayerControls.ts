@@ -128,27 +128,6 @@ export async function toggleMute(player: YT.Player): Promise<void> {
  * the toggle works regardless of which the embed is using.
  */
 const CAPTION_MODULES = ["captions", "cc"] as const;
-const CAPTION_PREFERENCE_KEY = "cleantube-captions";
-
-export type CaptionPreference = "on" | "off";
-
-/** Captions stay off unless the viewer has turned them on in this app. */
-export function readCaptionPreference(): CaptionPreference {
-  if (typeof window === "undefined") return "off";
-  try {
-    return localStorage.getItem(CAPTION_PREFERENCE_KEY) === "on" ? "on" : "off";
-  } catch {
-    return "off";
-  }
-}
-
-export function writeCaptionPreference(next: CaptionPreference): void {
-  try {
-    localStorage.setItem(CAPTION_PREFERENCE_KEY, next);
-  } catch {
-    /* ignore */
-  }
-}
 
 type CaptionTrack = { languageCode?: string } | null | undefined;
 
