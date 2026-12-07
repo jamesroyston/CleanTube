@@ -18,7 +18,9 @@ import { useGlobalYoutubeShortcuts } from "@/hooks/useGlobalYoutubeShortcuts";
 import {
   captionsEnabled,
   ensurePlayerVolume100,
+  readCaptionPreference,
   suppressDefaultCaptions,
+  writeCaptionPreference,
   resyncPlayerSize,
 } from "@/lib/youtubePlayerControls";
 import {
@@ -49,11 +51,10 @@ const POST_BUFFER_SAMPLE_DELAY_MS = 1_500;
 /** Swallow lite-youtube's remount autoplay long enough to re-apply a user pause. */
 const REMOUNT_PAUSE_HOLD_MS = 750;
 /**
- * YouTube applies the account "always show captions" default when the module
- * loads, which can be several seconds after the player is ready. Force them
- * off through that window. After it, the CC button and `c` shortcut stay opt-in.
+ * A caption change this soon after the YouTube frame is focused is the viewer
+ * using the player's CC button, not the account default loading in.
  */
-const CAPTION_FORCE_OFF_MS = 8_000;
+const CAPTION_CC_GESTURE_MS = 1_500;
 
 let liteYtLoad: Promise<unknown> | null = null;
 let liteYtModuleReady = false;
@@ -384,19 +385,49 @@ export function LiteYouTubeEmbed({
       holdPause = false;
     }, REMOUNT_PAUSE_HOLD_MS);
 
-    const captionDeadlineRef = { current: 0 };
-    let captionsOptedIn = false;
+    let preferenceOff = readCaptionPreference() === "off";
+    let sawOffAt = 0;
+    let iframeGestureAt = 0;
+    let holdSuppression = false;
     let suppressingCaptions = false;
-    const captionTimers: number[] = [];
+    let captionPoll = 0;
+    const onIframeFocus = () => {
+      if (document.activeElement instanceof HTMLIFrameElement) {
+        iframeGestureAt = Date.now();
+      }
+    };
     const onCaptionKey = (event: KeyboardEvent) => {
-      if (event.key === "c" || event.key === "C") captionsOptedIn = true;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key !== "c" && event.key !== "C") return;
+      /** Let the shortcut finish toggling, then remember the result. */
+      holdSuppression = true;
+      window.setTimeout(() => {
+        const player = attachedPlayer;
+        holdSuppression = false;
+        if (!isYoutubePlayerAttached(player)) return;
+        const on = captionsEnabled(player);
+        writeCaptionPreference(on ? "on" : "off");
+        preferenceOff = !on;
+        if (!on) sawOffAt = Date.now();
+      }, 400);
     };
     const forceCaptionsOff = (player: YT.Player) => {
-      if (
-        captionsOptedIn ||
-        Date.now() > captionDeadlineRef.current ||
-        !isYoutubePlayerAttached(player)
-      ) {
+      if (!preferenceOff || holdSuppression || !isYoutubePlayerAttached(player)) {
+        return;
+      }
+      if (!captionsEnabled(player)) {
+        if (sawOffAt === 0) sawOffAt = Date.now();
+        return;
+      }
+      const now = Date.now();
+      const stableOff = sawOffAt > 0 && now - sawOffAt > 2_000;
+      const viewerTurnedOn =
+        stableOff &&
+        iframeGestureAt > sawOffAt &&
+        now - iframeGestureAt < CAPTION_CC_GESTURE_MS;
+      if (viewerTurnedOn) {
+        writeCaptionPreference("on");
+        preferenceOff = false;
         return;
       }
       suppressingCaptions = true;
@@ -407,6 +438,7 @@ export function LiteYouTubeEmbed({
       }
     };
     const onApiChange = () => {
+      if (suppressingCaptions) return;
       const player = attachedPlayer;
       if (!isYoutubePlayerAttached(player)) return;
       forceCaptionsOff(player);
@@ -509,19 +541,15 @@ export function LiteYouTubeEmbed({
         attachFailRef.current = 0;
         ensurePlayerVolume100(player);
         ensureYoutubeIframeAllowsPiP(player);
-        captionDeadlineRef.current = Date.now() + CAPTION_FORCE_OFF_MS;
         forceCaptionsOff(player);
         player.addEventListener("onApiChange", onApiChange);
         window.addEventListener("keydown", onCaptionKey);
-        for (const delay of [400, 1200, 2500, 5000]) {
-          captionTimers.push(
-            window.setTimeout(() => {
-              if (cancelled) return;
-              if (!isYoutubePlayerAttached(player)) return;
-              if (captionsEnabled(player)) forceCaptionsOff(player);
-            }, delay),
-          );
-        }
+        window.addEventListener("blur", onIframeFocus);
+        captionPoll = window.setInterval(() => {
+          if (cancelled || !preferenceOff) return;
+          if (!isYoutubePlayerAttached(player)) return;
+          forceCaptionsOff(player);
+        }, 2_000);
         if (userPausedRef.current) {
           try {
             player.pauseVideo();
@@ -557,8 +585,9 @@ export function LiteYouTubeEmbed({
     return () => {
       cancelled = true;
       window.clearTimeout(clearHoldPause);
-      for (const timer of captionTimers) window.clearTimeout(timer);
+      window.clearInterval(captionPoll);
       window.removeEventListener("keydown", onCaptionKey);
+      window.removeEventListener("blur", onIframeFocus);
       if (attachedPlayer && isYoutubePlayerAttached(attachedPlayer)) {
         try {
           attachedPlayer.removeEventListener("onStateChange", onStateChange);
