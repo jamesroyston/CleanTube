@@ -36,7 +36,8 @@ export const watchPlayerShellSx = {
     px: 0,
     mb: 0,
     overflow: "hidden",
-    bgcolor: "#000",
+    /** Match the page. A black shell reads as a darker band beside the picture. */
+    bgcolor: "background.default",
     boxSizing: "border-box",
     border: "none",
     zIndex: 1,

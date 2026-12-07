@@ -249,6 +249,7 @@ html[data-mobile-experience="1"] [data-browse-header] .MuiToolbar-root {
     aspect-ratio: auto;
     overflow: hidden;
     contain: none;
+    background-color: transparent !important;
   }
   lite-youtube::after {
     display: none;

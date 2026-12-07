@@ -122,9 +122,8 @@ function screenCssLongSide(): number {
 }
 
 /**
- * Landscape watch uses `viewport-fit=auto`, which already ends the layout
- * viewport at the island — but only on one rotation. Subtracting the island
- * again on that side makes the picture narrower than the other way around.
+ * Some rotations already end the layout viewport at the island. Subtracting
+ * that inset again makes the picture narrower than the other way around.
  */
 function layoutAlreadyExcludesIsland(): boolean {
   const full = screenCssLongSide();
