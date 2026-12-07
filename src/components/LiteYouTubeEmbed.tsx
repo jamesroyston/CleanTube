@@ -186,8 +186,6 @@ export function LiteYouTubeEmbed({
   const resumeOnShowRef = useRef(false);
   /** Ignore the pause event iOS delivers just after returning to the app. */
   const ignorePauseUntilRef = useRef(0);
-  /** When the user pause was recorded, so a background pause can be told apart. */
-  const userPauseAtRef = useRef(0);
   const recordProgressRef = useRef<
     (opts?: {
       force?: boolean;
@@ -456,7 +454,6 @@ export function LiteYouTubeEmbed({
           return;
         }
         userPausedRef.current = true;
-        userPauseAtRef.current = Date.now();
       }
       if (state === YT.PlayerState.PAUSED || state === YT.PlayerState.ENDED) {
         void recordProgressRef.current({
@@ -601,25 +598,30 @@ export function LiteYouTubeEmbed({
       recoverTimer = window.setTimeout(() => {
         if (document.visibilityState !== "visible") return;
         if (document.fullscreenElement) return;
-        if (userPausedRef.current || !resumeOnShowRef.current) return;
+        const shouldPlay = !userPausedRef.current && resumeOnShowRef.current;
         const player = ytPlayerRef.current;
         if (isYoutubePlayerAttached(player)) {
           const saved = lastRecordedSecondsRef.current;
           const t = readPlayerCurrentTime(player);
           try {
-            if (saved > 1 && (t == null || t + 1.5 < saved)) {
+            if (saved > 1 && (t == null || Math.abs(t - saved) > 1.5)) {
               player.seekTo(saved, true);
             }
           } catch {
             /* keep the current frame */
           }
           try {
-            player.playVideo();
-            playingRef.current = true;
-            resumeOnShowRef.current = false;
+            if (shouldPlay) {
+              player.playVideo();
+              playingRef.current = true;
+            } else {
+              player.pauseVideo();
+              playingRef.current = false;
+            }
           } catch {
             /* iframe is still in the page; don't replace it with the poster */
           }
+          resumeOnShowRef.current = false;
           return;
         }
         if (
@@ -628,6 +630,10 @@ export function LiteYouTubeEmbed({
         ) {
           return;
         }
+        /**
+         * The iframe is gone. Rebuild at the saved time even when the viewer
+         * paused first — otherwise the poster tap starts the video over.
+         */
         captureResumeSeconds();
         const captured = resumeSecondsRef.current;
         if (captured != null && captured > 0) {
@@ -644,12 +650,7 @@ export function LiteYouTubeEmbed({
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
         pausedForHideRef.current = true;
-        if (
-          userPausedRef.current &&
-          Date.now() - userPauseAtRef.current < 1000
-        ) {
-          userPausedRef.current = false;
-        }
+        /** A pause made while the page was visible stays paused. */
         resumeOnShowRef.current = !userPausedRef.current;
         flush();
         return;
