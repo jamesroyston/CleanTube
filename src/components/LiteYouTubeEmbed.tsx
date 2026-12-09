@@ -10,7 +10,6 @@ import {
 } from "react";
 
 import { useCloudLibrary } from "@/context/CloudLibraryContext";
-import { isAppShellExperience } from "@/lib/appShellNavigation";
 import {
   isNearlyCompleteWatch,
   shouldAcceptPlaybackSample,
@@ -178,14 +177,8 @@ export function LiteYouTubeEmbed({
   /** Ignore playhead reads until this timestamp (ms). */
   const postBufferUntilRef = useRef(0);
   const playingRef = useRef(false);
-  /** User explicitly paused; do not resume on tab return or player remount. */
+  /** User explicitly paused. A player remount must not autoplay over that. */
   const userPausedRef = useRef(false);
-  /** App was backgrounded. The pause that follows is the OS, not the user. */
-  const pausedForHideRef = useRef(false);
-  /** Resume playback when the app becomes visible again. */
-  const resumeOnShowRef = useRef(false);
-  /** Ignore the pause event iOS delivers just after returning to the app. */
-  const ignorePauseUntilRef = useRef(0);
   const recordProgressRef = useRef<
     (opts?: {
       force?: boolean;
@@ -380,8 +373,6 @@ export function LiteYouTubeEmbed({
     let cancelled = false;
     let attachedPlayer: YT.Player | null = null;
     let holdPause = userPausedRef.current;
-    /** Rebuilds call `activate()`, which autoplays. Swallow that one start after a pause. */
-    let swallowAutoPlay = userPausedRef.current;
     const clearHoldPause = window.setTimeout(() => {
       holdPause = false;
     }, REMOUNT_PAUSE_HOLD_MS);
@@ -463,8 +454,7 @@ export function LiteYouTubeEmbed({
         return;
       }
       if (state === YT.PlayerState.PLAYING) {
-        if (holdPause || swallowAutoPlay) {
-          swallowAutoPlay = false;
+        if (holdPause) {
           holdPause = false;
           try {
             player.pauseVideo();
@@ -480,13 +470,6 @@ export function LiteYouTubeEmbed({
       }
       playingRef.current = false;
       if (state === YT.PlayerState.PAUSED) {
-        if (
-          document.visibilityState === "hidden" ||
-          pausedForHideRef.current ||
-          Date.now() < ignorePauseUntilRef.current
-        ) {
-          return;
-        }
         userPausedRef.current = true;
       }
       if (state === YT.PlayerState.PAUSED || state === YT.PlayerState.ENDED) {
@@ -559,17 +542,6 @@ export function LiteYouTubeEmbed({
             /* not ready */
           }
           playingRef.current = false;
-        } else if (
-          resumeOnShowRef.current &&
-          document.visibilityState === "visible"
-        ) {
-          try {
-            player.playVideo();
-          } catch {
-            /* not ready */
-          }
-          resumeOnShowRef.current = false;
-          playingRef.current = true;
         }
         onPlayerApiReady?.(true);
         const shell = shellRef.current;
@@ -600,136 +572,6 @@ export function LiteYouTubeEmbed({
       }
     };
   }, [ready, videoId, playerGeneration, onPlayerApiReady]);
-
-  useEffect(() => {
-    if (!ready) return;
-
-    const captureResumeSeconds = () => {
-      let seconds = lastRecordedSecondsRef.current;
-      const player = ytPlayerRef.current;
-      if (isYoutubePlayerAttached(player)) {
-        const t = readPlayerCurrentTime(player);
-        if (t != null && t > 0) seconds = Math.floor(t);
-      }
-      if (seconds > 0) {
-        lastRecordedSecondsRef.current = seconds;
-        resumeSecondsRef.current = seconds;
-        setResumeSeconds(seconds);
-      }
-    };
-
-    const flush = () => {
-      captureResumeSeconds();
-      void recordProgressRef.current({ force: true, syncCloud: true });
-    };
-
-    let recoverTimer = 0;
-    const resumeAfterShow = () => {
-      window.clearTimeout(recoverTimer);
-      recoverTimer = window.setTimeout(() => {
-        if (document.visibilityState !== "visible") return;
-        if (document.fullscreenElement) return;
-        const shouldPlay = !userPausedRef.current && resumeOnShowRef.current;
-        const player = ytPlayerRef.current;
-        if (isYoutubePlayerAttached(player)) {
-          const saved = lastRecordedSecondsRef.current;
-          const t = readPlayerCurrentTime(player);
-          try {
-            if (saved > 1 && (t == null || Math.abs(t - saved) > 1.5)) {
-              player.seekTo(saved, true);
-            }
-          } catch {
-            /* keep the current frame */
-          }
-          try {
-            if (shouldPlay) {
-              player.playVideo();
-              playingRef.current = true;
-            } else {
-              player.pauseVideo();
-              playingRef.current = false;
-            }
-          } catch {
-            /* iframe is still in the page; don't replace it with the poster */
-          }
-          resumeOnShowRef.current = false;
-          return;
-        }
-        if (
-          !playerApiReadyRef.current &&
-          !isLiteYoutubeElementActivated(shellRef.current)
-        ) {
-          return;
-        }
-        /**
-         * The iframe is gone. Rebuild at the saved time even when the viewer
-         * paused first — otherwise the poster tap starts the video over.
-         */
-        captureResumeSeconds();
-        const captured = resumeSecondsRef.current;
-        if (captured != null && captured > 0) {
-          setResumeSeconds(captured);
-        }
-        ytPlayerRef.current = null;
-        playerApiReadyRef.current = false;
-        onPlayerApiReady?.(false);
-        attachFailRef.current = 0;
-        setPlayerGeneration((g) => g + 1);
-      }, 300);
-    };
-
-    const installedApp = isAppShellExperience();
-
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "hidden") {
-        if (installedApp) {
-          pausedForHideRef.current = true;
-          /** A pause made while the page was visible stays paused. */
-          resumeOnShowRef.current = !userPausedRef.current;
-        }
-        flush();
-        return;
-      }
-      if (!installedApp) return;
-      pausedForHideRef.current = false;
-      ignorePauseUntilRef.current = Date.now() + 1200;
-      resumeAfterShow();
-    };
-
-    const onPageHide = () => {
-      if (installedApp) {
-        pausedForHideRef.current = true;
-        if (playingRef.current && !userPausedRef.current) {
-          resumeOnShowRef.current = true;
-        }
-      }
-      flush();
-    };
-
-    const onPageShow = () => {
-      if (!installedApp) return;
-      pausedForHideRef.current = false;
-      ignorePauseUntilRef.current = Date.now() + 1200;
-      resumeAfterShow();
-    };
-
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    window.addEventListener("pagehide", onPageHide);
-    window.addEventListener("pageshow", onPageShow);
-    if (installedApp && "onresume" in document) {
-      document.addEventListener("resume", resumeAfterShow);
-    }
-
-    return () => {
-      window.clearTimeout(recoverTimer);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      window.removeEventListener("pagehide", onPageHide);
-      window.removeEventListener("pageshow", onPageShow);
-      if (installedApp && "onresume" in document) {
-        document.removeEventListener("resume", resumeAfterShow);
-      }
-    };
-  }, [ready, videoId, onPlayerApiReady]);
 
   useEffect(() => {
     if (!ready || !canPersistLibrary) return;
