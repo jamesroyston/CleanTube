@@ -27,11 +27,21 @@ const SHEET_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
  */
 export function WatchSheetFrame({ children }: { children: React.ReactNode }) {
   const compact = useCompactViewport();
-  if (!compact) return children;
-  return <WatchSheet>{children}</WatchSheet>;
+  /**
+   * Always the same parent. Swapping `children` in and out of the sheet when
+   * the window crosses the phone width remounts the player and starts a
+   * paused video.
+   */
+  return <WatchSheet active={compact}>{children}</WatchSheet>;
 }
 
-function WatchSheet({ children }: { children: React.ReactNode }) {
+function WatchSheet({
+  active,
+  children,
+}: {
+  active: boolean;
+  children: React.ReactNode;
+}) {
   const router = useRouter();
   const { openAccountSheet } = useAccountSheet();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -58,7 +68,7 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
     };
     const syncChrome = () => {
       clearTransform();
-      if (mq.matches) {
+      if (!active || mq.matches) {
         root.removeAttribute("data-watch-sheet");
         header?.removeAttribute("inert");
       } else {
@@ -73,7 +83,7 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
       header?.removeAttribute("inert");
       mq.removeEventListener("change", syncChrome);
     };
-  }, []);
+  }, [active]);
 
   function dismiss() {
     if (closingRef.current) return;
@@ -154,9 +164,13 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
     <Box
       data-watch-sheet
       sx={{
-        position: "fixed",
-        inset: 0,
-        zIndex: (t) => t.zIndex.modal,
+        ...(active
+          ? {
+              position: "fixed",
+              inset: 0,
+              zIndex: (t) => t.zIndex.modal,
+            }
+          : { display: "contents" }),
         [MOBILE_LANDSCAPE]: {
           position: "static",
           display: "contents",
@@ -171,24 +185,29 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
           position: "absolute",
           inset: 0,
           bgcolor: "rgba(0, 0, 0, 0.4)",
+          ...(!active ? { display: "none" } : null),
           [MOBILE_LANDSCAPE]: { display: "none" },
         }}
       />
       <Box
         ref={panelRef}
         sx={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: 0,
-          top: 0,
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-          borderTopLeftRadius: 16,
-          borderTopRightRadius: 16,
-          bgcolor: "glass",
-          animation: `ct-sheet-in 0.42s ${SHEET_EASE}`,
+          ...(active
+            ? {
+                position: "absolute",
+                left: 0,
+                right: 0,
+                bottom: 0,
+                top: 0,
+                display: "flex",
+                flexDirection: "column",
+                overflow: "hidden",
+                borderTopLeftRadius: 16,
+                borderTopRightRadius: 16,
+                bgcolor: "glass",
+              }
+            : { display: "contents" }),
+          animation: active ? `ct-sheet-in 0.42s ${SHEET_EASE}` : "none",
           "@keyframes ct-sheet-in": {
             from: { top: "100%" },
             to: { top: "0px" },
@@ -221,6 +240,7 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
             pb: 1,
             px: 0.5,
             minHeight: `calc(${CT_SAFE_TOP} + 44px)`,
+            ...(!active ? { display: "none" } : null),
             [MOBILE_LANDSCAPE]: { display: "none" },
           }}
         >
@@ -282,6 +302,7 @@ function WatchSheet({ children }: { children: React.ReactNode }) {
             overflowY: "auto",
             WebkitOverflowScrolling: "touch",
             overscrollBehavior: "contain",
+            ...(!active ? { display: "contents", overflow: "visible" } : null),
             [MOBILE_LANDSCAPE]: {
               display: "contents",
               overflow: "visible",

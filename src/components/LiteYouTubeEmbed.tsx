@@ -249,8 +249,21 @@ export function LiteYouTubeEmbed({
     };
     scheduleFit();
     window.addEventListener("orientationchange", scheduleFit);
+    const shell = shellRef.current;
+    let resizeTimer = 0;
+    const onShellResize = () => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(fitPlayer, 200);
+    };
+    const observer =
+      shell && typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(onShellResize)
+        : null;
+    if (shell && observer) observer.observe(shell);
     return () => {
       for (const timer of timers) window.clearTimeout(timer);
+      window.clearTimeout(resizeTimer);
+      observer?.disconnect();
       window.removeEventListener("orientationchange", scheduleFit);
     };
   }, [ready, videoId, playerGeneration]);

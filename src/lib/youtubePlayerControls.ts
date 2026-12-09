@@ -320,21 +320,26 @@ export function resyncPlayerSize(
   if (width < 1 || height < 1) return;
   const w = Math.round(width);
   const h = Math.round(height);
-  iframe.setAttribute("width", String(w));
-  iframe.setAttribute("height", String(h));
-  iframe.style.position = "absolute";
-  iframe.style.top = "0";
-  iframe.style.left = "0";
-  iframe.style.width = `${w}px`;
-  iframe.style.height = `${h}px`;
-  iframe.style.maxWidth = "100%";
-  iframe.style.maxHeight = "100%";
-  iframe.style.transform = "none";
   try {
     player.setSize(w, h);
   } catch {
     /* not ready */
   }
+  /**
+   * `setSize` writes a pixel width and height onto the iframe. After the
+   * shell changes size those pixels stay put, so the poster shows in the gap.
+   * The element always fills the embed; the API still gets the pixel size.
+   */
+  iframe.setAttribute("width", "100%");
+  iframe.setAttribute("height", "100%");
+  iframe.style.position = "absolute";
+  iframe.style.top = "0";
+  iframe.style.left = "0";
+  iframe.style.width = "100%";
+  iframe.style.height = "100%";
+  iframe.style.maxWidth = "none";
+  iframe.style.maxHeight = "none";
+  iframe.style.transform = "none";
 }
 
 export async function toggleFullscreen(player: YT.Player): Promise<void> {
