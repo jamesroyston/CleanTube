@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { useCloudLibrary } from "@/context/CloudLibraryContext";
+import { isAppShellExperience } from "@/lib/appShellNavigation";
 import {
   isNearlyCompleteWatch,
   shouldAcceptPlaybackSample,
@@ -379,6 +380,8 @@ export function LiteYouTubeEmbed({
     let cancelled = false;
     let attachedPlayer: YT.Player | null = null;
     let holdPause = userPausedRef.current;
+    /** Rebuilds call `activate()`, which autoplays. Swallow that one start after a pause. */
+    let swallowAutoPlay = userPausedRef.current;
     const clearHoldPause = window.setTimeout(() => {
       holdPause = false;
     }, REMOUNT_PAUSE_HOLD_MS);
@@ -460,7 +463,9 @@ export function LiteYouTubeEmbed({
         return;
       }
       if (state === YT.PlayerState.PLAYING) {
-        if (holdPause) {
+        if (holdPause || swallowAutoPlay) {
+          swallowAutoPlay = false;
+          holdPause = false;
           try {
             player.pauseVideo();
           } catch {
@@ -673,28 +678,36 @@ export function LiteYouTubeEmbed({
       }, 300);
     };
 
+    const installedApp = isAppShellExperience();
+
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
-        pausedForHideRef.current = true;
-        /** A pause made while the page was visible stays paused. */
-        resumeOnShowRef.current = !userPausedRef.current;
+        if (installedApp) {
+          pausedForHideRef.current = true;
+          /** A pause made while the page was visible stays paused. */
+          resumeOnShowRef.current = !userPausedRef.current;
+        }
         flush();
         return;
       }
+      if (!installedApp) return;
       pausedForHideRef.current = false;
       ignorePauseUntilRef.current = Date.now() + 1200;
       resumeAfterShow();
     };
 
     const onPageHide = () => {
-      pausedForHideRef.current = true;
-      if (playingRef.current && !userPausedRef.current) {
-        resumeOnShowRef.current = true;
+      if (installedApp) {
+        pausedForHideRef.current = true;
+        if (playingRef.current && !userPausedRef.current) {
+          resumeOnShowRef.current = true;
+        }
       }
       flush();
     };
 
     const onPageShow = () => {
+      if (!installedApp) return;
       pausedForHideRef.current = false;
       ignorePauseUntilRef.current = Date.now() + 1200;
       resumeAfterShow();
@@ -703,7 +716,7 @@ export function LiteYouTubeEmbed({
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("pagehide", onPageHide);
     window.addEventListener("pageshow", onPageShow);
-    if ("onresume" in document) {
+    if (installedApp && "onresume" in document) {
       document.addEventListener("resume", resumeAfterShow);
     }
 
@@ -712,7 +725,7 @@ export function LiteYouTubeEmbed({
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("pagehide", onPageHide);
       window.removeEventListener("pageshow", onPageShow);
-      if ("onresume" in document) {
+      if (installedApp && "onresume" in document) {
         document.removeEventListener("resume", resumeAfterShow);
       }
     };

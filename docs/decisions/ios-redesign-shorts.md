@@ -18,7 +18,7 @@ The redesign on `main` is system blue on softened black and white, and the syste
 - One iframe for the active slide. Neighbors stay thumbnails. Do not keep the For You carousels mounted under the portal.
 - A video opened from the app starts playing on its own. `LiteYouTubeEmbed` calls `activate()` when the element mounts. The active Shorts slide should do the same. Do not add a second tap-to-play gate.
 - Captions stay off when a video opens, including a resume after the app was closed. Do not let the YouTube account default turn them back on. Turning them on lasts for that video only.
-- Backgrounding the app is not a user pause. Coming back resumes only if it was playing. A pause made before leaving stays paused, at that moment, instead of the poster starting the video over.
+- Backgrounding the installed app is not a user pause. Coming back resumes only if it was playing. A pause made before leaving stays paused, at that moment, instead of the poster starting the video over. A normal desktop browser tab must not rebuild or restart the player when the window loses focus.
 
 ## Cards
 
