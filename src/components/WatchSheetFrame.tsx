@@ -4,7 +4,7 @@ import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useAccountSheet } from "@/components/AccountSheet";
 import { resolveWatchBackTarget } from "@/hooks/useWatchBackTarget";
@@ -18,6 +18,16 @@ import {
 import { stopActiveWatchPlayer } from "@/lib/watchPlayerLifecycle";
 
 const SHEET_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
+
+/**
+ * Paths that already played the portrait entrance. Survives a remount when
+ * fullscreen gives the page back, and is dropped once the route actually changes.
+ */
+const sheetEnteredPaths = new Set<string>();
+
+function watchPath(): string {
+  return typeof window === "undefined" ? "" : window.location.pathname;
+}
 
 /**
  * Portrait phone watch presentation. The route still replaces the feed, so the
@@ -45,6 +55,67 @@ function WatchSheet({
   const router = useRouter();
   const { openAccountSheet } = useAccountSheet();
   const panelRef = useRef<HTMLDivElement>(null);
+  const pathRef = useRef(watchPath());
+  const shownRef = useRef(false);
+  /**
+   * The entrance is not left on the element. Landscape fullscreen sets
+   * `animation: none`, and coming back to portrait would start the slide again.
+   */
+  const [entrance, setEntrance] = useState(
+    () => active && !sheetEnteredPaths.has(watchPath()),
+  );
+
+  const finishEntrance = () => {
+    if (pathRef.current) sheetEnteredPaths.add(pathRef.current);
+    setEntrance(false);
+  };
+
+  useEffect(() => {
+    const path = pathRef.current;
+    return () => {
+      window.setTimeout(() => {
+        if (window.location.pathname !== path) sheetEnteredPaths.delete(path);
+      }, 0);
+    };
+  }, []);
+
+  useEffect(() => {
+    const mq = window.matchMedia(MOBILE_LANDSCAPE_QUERY);
+    const sync = () => {
+      const portraitSheet = active && !mq.matches;
+      if (portraitSheet && !sheetEnteredPaths.has(pathRef.current)) {
+        shownRef.current = true;
+        setEntrance(true);
+        return;
+      }
+      if (!portraitSheet && shownRef.current) finishEntrance();
+      else setEntrance(false);
+    };
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, [active]);
+
+  useEffect(() => {
+    const lock = () => {
+      if (!shownRef.current) return;
+      finishEntrance();
+    };
+    const onFullscreen = () => {
+      lock();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") lock();
+    };
+    document.addEventListener("fullscreenchange", onFullscreen);
+    document.addEventListener("webkitfullscreenchange", onFullscreen);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFullscreen);
+      document.removeEventListener("webkitfullscreenchange", onFullscreen);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
   const dragRef = useRef({
     active: false,
     originY: 0,
@@ -191,6 +262,10 @@ function WatchSheet({
       />
       <Box
         ref={panelRef}
+        onAnimationEnd={(event) => {
+          if (event.target !== event.currentTarget) return;
+          finishEntrance();
+        }}
         sx={{
           ...(active
             ? {
@@ -207,7 +282,7 @@ function WatchSheet({
                 bgcolor: "glass",
               }
             : { display: "contents" }),
-          animation: active ? `ct-sheet-in 0.42s ${SHEET_EASE}` : "none",
+          animation: entrance ? `ct-sheet-in 0.42s ${SHEET_EASE}` : "none",
           "@keyframes ct-sheet-in": {
             from: { top: "100%" },
             to: { top: "0px" },
