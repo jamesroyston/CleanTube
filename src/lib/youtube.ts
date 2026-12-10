@@ -331,7 +331,9 @@ export async function searchMixedResults(
   sortMode: SearchSortMode = "relevance",
 ): Promise<MixedSearchResults> {
   const [channels, videos] = await Promise.all([
-    searchChannels(query, 1),
+    // One search page already includes these. The best-guess picker keeps a
+    // single card, but it has to see past a concatenated name at rank 1.
+    searchChannels(query, 8),
     searchVideos(query, limit, sortMode),
   ]);
   return { channels, videos };

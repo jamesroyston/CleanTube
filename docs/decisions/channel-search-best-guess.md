@@ -8,14 +8,14 @@ Showing four channel cards on every keyword search felt noisy. Many queries are 
 
 InnerTube channel search does not return explicit relevance scores. We:
 
-1. Fetch **one** channel result (`searchChannels(query, 1)`).
-2. Run a **local heuristic** (`scoreChannelQueryMatch`) on title + handle vs the query.
-3. Show that card only if the score meets a threshold; otherwise show **no** channel row (videos only).
+1. Fetch the first several channel results (`searchChannels(query, 8)`). One InnerTube page already contains them.
+2. Run a **local heuristic** (`scoreChannelQueryMatch`) on title + handle vs the query. Spacing is ignored, so "Thrasher Magazine" matches "ThrasherMagazine".
+3. Show the highest-scoring card when it meets a threshold; otherwise show **no** channel row (videos only). Earlier results win a tie.
 
 ## Validator rules (summary)
 
 - Normalize: lowercase, strip `@`, drop filler words (`official`, `channel`, …).
-- High confidence: exact match, substring match, or strong token overlap.
+- High confidence: exact match, substring match, strong token overlap, or the same name with spaces removed.
 - Stricter threshold for short or single-word queries (more false positives).
 
 ## Not practical today
