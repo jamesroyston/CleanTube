@@ -1,16 +1,12 @@
 "use client";
 
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
-import SubscriptionsIcon from "@mui/icons-material/Subscriptions";
-import WatchLaterOutlinedIcon from "@mui/icons-material/WatchLaterOutlined";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import Divider from "@mui/material/Divider";
-import Grid from "@mui/material/Grid";
 import List from "@mui/material/List";
 import ListItemAvatar from "@mui/material/ListItemAvatar";
 import ListItemButton from "@mui/material/ListItemButton";
@@ -77,17 +73,6 @@ export function LibraryHubMobile() {
   const { entries: watchLaterEntries } = useWatchLater();
   const { channels } = useSavedChannels();
 
-  const savedChannels = useMemo(
-    () =>
-      channels
-        .filter((c) => effectiveSavedChannelKind(c) === "saved_channel")
-        .slice()
-        .sort((a, b) =>
-          a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
-        ),
-    [channels],
-  );
-
   const savedSearches = useMemo(
     () =>
       channels.filter(
@@ -121,23 +106,23 @@ export function LibraryHubMobile() {
       {!canPersistLibrary ? (
         <LibrarySignInPrompt
           title="Sign in to use your library"
-          message="History, Watch Later, saved channels, and pinned searches sync to your account when you sign in."
+          message="History, Watch Later, and pinned searches sync to your account when you sign in."
         />
-      ) : null}
-
-      {canPersistLibrary && historyPreview.length > 0 ? (
-        <Box sx={{ mb: 3 }}>
-          <SectionHeader
-            title="Continue watching"
-            href="/history"
-            linkLabel="History"
-          />
-          <ContinueWatchingRow entries={historyPreview} />
-        </Box>
       ) : null}
 
       {canPersistLibrary ? (
         <>
+          <Box sx={{ mb: 3 }}>
+            <SectionHeader title="History" href="/history" linkLabel="See all" />
+            {historyPreview.length === 0 ? (
+              <Typography variant="body2" color="text.secondary">
+                Your watch history will appear here once you start watching.
+              </Typography>
+            ) : (
+              <ContinueWatchingRow entries={historyPreview} />
+            )}
+          </Box>
+
           <Box sx={{ mb: 3 }}>
             <SectionHeader
               title="Watch Later"
@@ -185,99 +170,8 @@ export function LibraryHubMobile() {
               </List>
             )}
           </Box>
-
-          <Box sx={{ mb: 3 }}>
-            <SectionHeader title="History" href="/history" linkLabel="See all" />
-            {historyPreview.length === 0 ? (
-              <Typography variant="body2" color="text.secondary">
-                Your watch history will appear here once you start watching.
-              </Typography>
-            ) : (
-              <List component={Paper} variant="outlined" disablePadding>
-                {historyPreview.map((entry, index) => {
-                  const resume = getResumeSeconds(entry.videoId);
-                  const href =
-                    resume && resume > 0
-                      ? `/watch/${entry.videoId}?t=${encodeURIComponent(String(resume))}`
-                      : `/watch/${entry.videoId}`;
-                  return (
-                    <Box key={entry.videoId}>
-                      {index > 0 ? <Divider component="li" /> : null}
-                      <ListItemButton
-                        component={Link}
-                        href={href}
-                        {...watchNavigationCaptureHandlers()}
-                        sx={{ minHeight: 56 }}
-                      >
-                        <ListItemAvatar>
-                          <Avatar
-                            variant="rounded"
-                            src={entry.thumbnailUrl}
-                            sx={{ width: 48, height: 36 }}
-                          />
-                        </ListItemAvatar>
-                        <ListItemText
-                          primary={entry.title}
-                          secondary={entry.channelName}
-                          primaryTypographyProps={{ noWrap: true }}
-                          secondaryTypographyProps={{ noWrap: true }}
-                        />
-                      </ListItemButton>
-                    </Box>
-                  );
-                })}
-              </List>
-            )}
-          </Box>
         </>
       ) : null}
-
-      <Box sx={{ mb: 3 }}>
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1.5 }}>
-          <SubscriptionsIcon color="action" fontSize="small" />
-          <Typography variant="h6" component="h2">
-            Saved channels
-          </Typography>
-        </Stack>
-        {savedChannels.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
-            Save channels from a channel page to pin them here.
-          </Typography>
-        ) : (
-          <Grid container spacing={1.5}>
-            {savedChannels.map((channel) => (
-              <Grid key={channel.id} size={{ xs: 6, sm: 4 }}>
-                <Paper
-                  component={Link}
-                  href={savedChannelBrowseHref(channel)}
-                  variant="outlined"
-                  sx={{
-                    p: 1.5,
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    gap: 1,
-                    textDecoration: "none",
-                    color: "inherit",
-                    minHeight: 88,
-                  }}
-                >
-                  <Avatar src={channel.thumbnailUrl} sx={{ width: 48, height: 48 }}>
-                    {channel.name.slice(0, 1).toUpperCase()}
-                  </Avatar>
-                  <Typography
-                    variant="caption"
-                    sx={{ fontWeight: 600, textAlign: "center" }}
-                    noWrap
-                  >
-                    {channel.name}
-                  </Typography>
-                </Paper>
-              </Grid>
-            ))}
-          </Grid>
-        )}
-      </Box>
 
       {savedSearches.length > 0 ? (
         <Box sx={{ mb: 3 }}>
@@ -301,22 +195,6 @@ export function LibraryHubMobile() {
 
       <Paper variant="outlined" sx={{ overflow: "hidden" }}>
         <List disablePadding>
-          <ListItemButton component={Link} href="/history" sx={{ minHeight: 52 }}>
-            <ListItemIcon>
-              <HistoryOutlinedIcon />
-            </ListItemIcon>
-            <ListItemText primary="History" secondary="Resume where you left off" />
-            <ChevronRightIcon color="action" />
-          </ListItemButton>
-          <Divider component="li" />
-          <ListItemButton component={Link} href="/watch-later" sx={{ minHeight: 52 }}>
-            <ListItemIcon>
-              <WatchLaterOutlinedIcon />
-            </ListItemIcon>
-            <ListItemText primary="Watch Later" secondary="Your saved queue" />
-            <ChevronRightIcon color="action" />
-          </ListItemButton>
-          <Divider component="li" />
           <ListItemButton component={Link} href="/library/manage" sx={{ minHeight: 52 }}>
             <ListItemIcon>
               <SettingsOutlinedIcon />

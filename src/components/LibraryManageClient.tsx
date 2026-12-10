@@ -96,8 +96,7 @@ export function LibraryManageClient() {
       ) : (
         <>
       <Typography variant="body2" color="text.secondary">
-        Remove pins you no longer need. Opening an item still works from the sidebar
-        without deleting it here.
+        Remove pins you no longer need. Opening one does not require deleting it.
       </Typography>
 
       <Paper variant="outlined" sx={{ p: 2 }}>

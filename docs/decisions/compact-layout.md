@@ -103,7 +103,7 @@ Implemented in `ScrollRevealHeader.tsx`. Uses `position: fixed` + `translate3d` 
 | `CompactLayoutChrome.tsx` | Mounts scroll-reveal + optional bottom nav |
 | `ScrollRevealHeader.tsx` | Scroll listener / idle hide |
 | `MobileBottomNav.tsx` | Bottom `AppBar` + route navigation |
-| `LibraryHubMobile.tsx` | Mobile `/library` hub |
+| `LibraryHubMobile.tsx` | `/library` hub (history, Watch Later, pinned searches) |
 | `AccountPageClient.tsx` | `/account` page |
 | `SettingsPageClient.tsx` | `/settings` page |
 | `AuthMobileLayout.tsx` | Auth shell |
