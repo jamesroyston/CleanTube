@@ -70,7 +70,7 @@ export function useForYouFeed({ userId, enabled }: UseForYouFeedOptions) {
       // refetch and reshuffle it under the user (the server re-ranks fresh
       // candidates, so a revalidation visibly changes recommendations). A genuine
       // cold start (empty cache, or expired 24h IndexedDB entry) still fetches.
-      // Pull to refresh, or the button at the bottom of the feed, is the opt-in.
+      // Pull to refresh, or the refresh button in the For You header, is the opt-in.
       revalidateIfStale: false,
       revalidateOnReconnect: false,
       dedupingInterval: 30_000,

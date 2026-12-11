@@ -1,10 +1,12 @@
 "use client";
 
 import DynamicFeedOutlinedIcon from "@mui/icons-material/DynamicFeedOutlined";
+import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
+import IconButton from "@mui/material/IconButton";
 import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
@@ -162,15 +164,21 @@ export function ForYouFeedView({
     >
       <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 3 }}>
         <DynamicFeedOutlinedIcon sx={{ color: "text.primary" }} />
-        <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
+        <Typography variant="h4" component="h1" sx={{ fontWeight: 700, flex: 1 }}>
           For You
         </Typography>
-        {isRefreshing ? (
-          <CircularProgress
-            size={16}
-            sx={{ ml: 0.5, color: "text.primary" }}
-            aria-label="Updating recommendations"
-          />
+        {feedEnabled ? (
+          <IconButton
+            aria-label="Refresh recommendations"
+            disabled={isInitialLoad || isRefreshing || showLibrarySyncSkeleton}
+            onClick={() => void refreshFeed()}
+          >
+            {isRefreshing ? (
+              <CircularProgress size={22} aria-label="Updating recommendations" />
+            ) : (
+              <RefreshRoundedIcon />
+            )}
+          </IconButton>
         ) : null}
       </Stack>
 
