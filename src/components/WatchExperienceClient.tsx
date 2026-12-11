@@ -223,20 +223,23 @@ export function WatchExperienceClient({
   const libraryResumeSeconds =
     !hasUrlStart && canPersistLibrary ? getResumeSeconds(videoId) : undefined;
 
-  /** Progress that lands after the player froze its start (sync cap hit) seeks once. */
+  /**
+   * The embed is asked to open at the saved timestamp, but a reload often
+   * ignores `start` and plays from 0. A 0 clock right after ready can also
+   * mean the real position has not been reported yet, so wait briefly, then
+   * seek if playback is still at the beginning.
+   */
   useEffect(() => {
     if (!playerApiReady || !canMountPlayer) return;
     if (lateResumeCheckedRef.current === videoId) return;
     if (canPersistLibrary && !librarySyncSettled) return;
     lateResumeCheckedRef.current = videoId;
-    const target = libraryResumeSeconds;
     const startedAt = playerMountRef.current?.startSeconds ?? 0;
-    if (
-      target == null ||
-      target <= startedAt + LATE_RESUME_MAX_PLAYED_SECONDS
-    ) {
-      return;
-    }
+    const target =
+      libraryResumeSeconds != null && libraryResumeSeconds > 0
+        ? libraryResumeSeconds
+        : startedAt;
+    if (target <= 1) return;
     const requestedVideoId = videoId;
     void (async () => {
       const player = await getAttachedLiteYoutubePlayer(
@@ -244,18 +247,20 @@ export function WatchExperienceClient({
         2_000,
       );
       if (!player || lateResumeCheckedRef.current !== requestedVideoId) return;
+
       let current = readPlayerCurrentTime(player);
-      // The widget clock stays at 0 until the first info delivery. Seeking on
-      // that read jumps a video that already started at `start`.
-      if (current == null || (startedAt > 5 && current < 1)) {
-        await new Promise((resolve) => window.setTimeout(resolve, 500));
-        if (lateResumeCheckedRef.current !== requestedVideoId) return;
+      const deadline = Date.now() + 1_600;
+      while (
+        (current == null || current < 1) &&
+        Date.now() < deadline &&
+        lateResumeCheckedRef.current === requestedVideoId
+      ) {
+        await new Promise((resolve) => window.setTimeout(resolve, 200));
         current = readPlayerCurrentTime(player);
       }
-      if (current == null) return;
       if (lateResumeCheckedRef.current !== requestedVideoId) return;
-      if (startedAt > 5 && current + 2 < startedAt) return;
-      if (current > startedAt + LATE_RESUME_MAX_PLAYED_SECONDS) return;
+      if (current == null) return;
+      if (current > target + LATE_RESUME_MAX_PLAYED_SECONDS) return;
       if (target - current < LATE_RESUME_MIN_GAP_SECONDS) return;
       try {
         player.seekTo(target, true);

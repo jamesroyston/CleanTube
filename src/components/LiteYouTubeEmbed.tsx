@@ -303,17 +303,23 @@ export function LiteYouTubeEmbed({
       if (!player) return;
 
       const currentTime = readPlayerCurrentTime(player);
-      if (currentTime == null) {
-        // A single failed read is not a dead player. Dropping the ref makes
-        // visibility recovery tear down the iframe and seek on the way back.
+      const lastGood = lastRecordedSecondsRef.current;
+      /**
+       * A refresh tears the iframe down. `getCurrentTime()` then comes back
+       * missing or near 0 and would replace the paused timestamp. Keep the
+       * last real sample instead. A visible pause still trusts the clock, so
+       * scrubbing back to the start is saved.
+       */
+      const unloading = document.visibilityState === "hidden";
+      const collapsedClock =
+        currentTime == null || (unloading && Math.floor(currentTime) < 2);
+      if (currentTime == null && !(force && lastGood > 0)) {
         return;
       }
-
-      let currentSeconds = Math.max(0, Math.floor(currentTime));
-      const lastGood = lastRecordedSecondsRef.current;
-      if (force && currentSeconds === 0 && lastGood > 0) {
-        currentSeconds = lastGood;
-      }
+      let currentSeconds =
+        force && lastGood > 0 && collapsedClock
+          ? lastGood
+          : Math.max(0, Math.floor(currentTime ?? lastGood));
 
       const decision = shouldAcceptPlaybackSample(
         lastGood,
