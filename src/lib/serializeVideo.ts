@@ -115,6 +115,7 @@ export function toVideoSummary(video: VideoLikeForSummary): VideoSummary | null 
     durationFormatted: video.live ? "LIVE" : video.durationFormatted || "—",
     uploadedAt: video.uploadedAt,
     live: video.live,
+    membersOnly: video.membersOnly || undefined,
   };
 }
 

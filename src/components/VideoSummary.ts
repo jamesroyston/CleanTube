@@ -8,4 +8,9 @@ export type VideoSummary = {
   durationFormatted: string;
   uploadedAt?: string;
   live: boolean;
+  /**
+   * Paid channel upload. It will not play unless the viewer is signed into
+   * YouTube and a member of that channel.
+   */
+  membersOnly?: boolean;
 };

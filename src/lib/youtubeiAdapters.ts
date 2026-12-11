@@ -1,5 +1,6 @@
 import type { YT } from "youtubei.js";
 
+import { videoNodeIsMembersOnly } from "@/lib/membersOnly";
 import { canonicalYoutubeThumbnailUrl, preferredYoutubeThumbnailPath } from "@/lib/serializeVideo";
 import type { VideoLikeForSummary, WatchVideoDetails } from "@/lib/youtubeTypes";
 
@@ -178,6 +179,7 @@ export function lockupViewVideoToVideoLike(v: unknown): VideoLikeForSummary | nu
     durationFormatted,
     uploadedAt,
     live: false,
+    membersOnly: videoNodeIsMembersOnly(o) || undefined,
     thumbnailUrls,
   };
 }
@@ -287,6 +289,7 @@ export function feedVideoToVideoLike(v: unknown): VideoLikeForSummary | null {
     durationFormatted,
     uploadedAt,
     live,
+    membersOnly: videoNodeIsMembersOnly(o) || undefined,
     thumbnailUrls,
   };
 }

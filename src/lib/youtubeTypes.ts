@@ -8,6 +8,11 @@ export type VideoLikeForSummary = {
   durationFormatted: string;
   uploadedAt?: string;
   live: boolean;
+  /**
+   * Paid channel upload. It will not play unless the viewer is signed into
+   * YouTube and a member of that channel.
+   */
+  membersOnly?: boolean;
   /** Best-effort ordered URLs from the API (plus canonicalized). */
   thumbnailUrls: string[];
 };

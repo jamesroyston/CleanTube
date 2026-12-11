@@ -99,6 +99,21 @@ export function VideoCard({
                 />
               </VideoCardThumbnailWithProgress>
             </CardMedia>
+            {video.membersOnly ? (
+              <Chip
+                label="Members only"
+                size="small"
+                color="warning"
+                sx={{
+                  position: "absolute",
+                  bottom: 8,
+                  left: 8,
+                  zIndex: 3,
+                  fontWeight: 700,
+                  "& .MuiChip-label": { px: 0.75 },
+                }}
+              />
+            ) : null}
             <Chip
               label={video.durationFormatted}
               size="small"
@@ -133,6 +148,11 @@ export function VideoCard({
                   {video.channelName}
                 </Typography>
               </Stack>
+              {video.membersOnly ? (
+                <Typography variant="caption" color="warning.main" sx={{ fontWeight: 600 }}>
+                  Not playable without a paid YouTube membership
+                </Typography>
+              ) : null}
               {video.uploadedAt ? (
                 <Stack direction="row" spacing={0.5} alignItems="center">
                   <CalendarTodayIcon
