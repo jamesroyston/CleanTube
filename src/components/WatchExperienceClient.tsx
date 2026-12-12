@@ -224,10 +224,9 @@ export function WatchExperienceClient({
     !hasUrlStart && canPersistLibrary ? getResumeSeconds(videoId) : undefined;
 
   /**
-   * The embed is asked to open at the saved timestamp, but a reload often
-   * ignores `start` and plays from 0. A 0 clock right after ready can also
-   * mean the real position has not been reported yet, so wait briefly, then
-   * seek if playback is still at the beginning.
+   * The embed opens at `start`. One correction seek runs only if playback has
+   * actually begun at the beginning. Seeking while the clock is still 0, or
+   * while the file is buffering at the right offset, rebuffers and stutters.
    */
   useEffect(() => {
     if (!playerApiReady || !canMountPlayer) return;
@@ -248,24 +247,52 @@ export function WatchExperienceClient({
       );
       if (!player || lateResumeCheckedRef.current !== requestedVideoId) return;
 
-      let current = readPlayerCurrentTime(player);
-      const deadline = Date.now() + 1_600;
+      let playingAtStartSince: number | null = null;
+      const deadline = Date.now() + 2_500;
       while (
-        (current == null || current < 1) &&
         Date.now() < deadline &&
         lateResumeCheckedRef.current === requestedVideoId
       ) {
+        let state: number | undefined;
+        try {
+          state = player.getPlayerState();
+        } catch {
+          state = undefined;
+        }
+        const current = readPlayerCurrentTime(player);
+        if (
+          current != null &&
+          target - current < LATE_RESUME_MIN_GAP_SECONDS
+        ) {
+          return;
+        }
+        if (current != null && current > target + LATE_RESUME_MAX_PLAYED_SECONDS) {
+          return;
+        }
+        const playing = state === YT.PlayerState.PLAYING;
+        const atBeginning = current != null && current < 1;
+        if (playing && current != null && current >= 1) {
+          try {
+            player.seekTo(target, true);
+          } catch {
+            /* player not ready */
+          }
+          return;
+        }
+        if (playing && atBeginning) {
+          playingAtStartSince ??= Date.now();
+          if (Date.now() - playingAtStartSince >= 800) {
+            try {
+              player.seekTo(target, true);
+            } catch {
+              /* player not ready */
+            }
+            return;
+          }
+        } else {
+          playingAtStartSince = null;
+        }
         await new Promise((resolve) => window.setTimeout(resolve, 200));
-        current = readPlayerCurrentTime(player);
-      }
-      if (lateResumeCheckedRef.current !== requestedVideoId) return;
-      if (current == null) return;
-      if (current > target + LATE_RESUME_MAX_PLAYED_SECONDS) return;
-      if (target - current < LATE_RESUME_MIN_GAP_SECONDS) return;
-      try {
-        player.seekTo(target, true);
-      } catch {
-        /* player not ready */
       }
     })();
   }, [

@@ -146,10 +146,6 @@ export function LiteYouTubeEmbed({
   const { upsertWatchProgress, canPersistLibrary } = useCloudLibrary();
   const [ready, setReady] = useState(liteYtModuleReady);
   const [playerGeneration, setPlayerGeneration] = useState(0);
-  const [resumeSeconds, setResumeSeconds] = useState<number | undefined>(
-    undefined,
-  );
-  const resumeSecondsRef = useRef<number | undefined>(undefined);
   const attachFailRef = useRef(0);
   const shellRef = useRef<HTMLDivElement>(null);
   const assignShellRef = useCallback(
@@ -206,9 +202,7 @@ export function LiteYouTubeEmbed({
     pendingJumpRef.current = null;
     acceptDiscontinuityRef.current = false;
     postBufferUntilRef.current = 0;
-    resumeSecondsRef.current = undefined;
     attachFailRef.current = 0;
-    setResumeSeconds(undefined);
   }, [videoId]);
 
   useGlobalYoutubeShortcuts(
@@ -268,8 +262,7 @@ export function LiteYouTubeEmbed({
     };
   }, [ready, videoId, playerGeneration]);
 
-  const iframeStart =
-    resumeSeconds != null && resumeSeconds > 0 ? resumeSeconds : start;
+  const iframeStart = start;
   const params = new URLSearchParams();
   params.set("enablejsapi", "1");
   params.set("color", "red");
@@ -605,20 +598,21 @@ export function LiteYouTubeEmbed({
       deferDisk?: boolean;
     }) => {
       if (!playerApiReadyRef.current) return;
-      const player = ytPlayerRef.current;
-      if (isYoutubePlayerAttached(player)) {
-        try {
-          const state = player.getPlayerState();
-          if (state === YT.PlayerState.PLAYING) playingRef.current = true;
-          if (
-            state === YT.PlayerState.PAUSED ||
-            state === YT.PlayerState.ENDED ||
-            state === YT.PlayerState.CUED
-          ) {
-            playingRef.current = false;
+      /**
+       * While playing, trust `onStateChange`. Polling `getPlayerState` on the
+       * one-second tick competes with decode. Only check if we think playback
+       * is stopped, so a missed PLAYING event can still resume sampling.
+       */
+      if (!playingRef.current) {
+        const player = ytPlayerRef.current;
+        if (isYoutubePlayerAttached(player)) {
+          try {
+            if (player.getPlayerState() === YT.PlayerState.PLAYING) {
+              playingRef.current = true;
+            }
+          } catch {
+            /* not ready */
           }
-        } catch {
-          /* not ready */
         }
       }
       if (!playingRef.current) return;
@@ -631,16 +625,7 @@ export function LiteYouTubeEmbed({
     }, PROGRESS_SAMPLE_INTERVAL_MS);
 
     const persistInterval = window.setInterval(() => {
-      /**
-       * Write through even while paused. iOS can kill a backgrounded app
-       * before the pause event's save, and a deferred disk write never runs
-       * once the page is frozen.
-       */
-      void recordProgressRef.current({
-        force: true,
-        syncCloud: true,
-        deferDisk: false,
-      });
+      sampleIfSettled({ syncCloud: true, deferDisk: true });
     }, SIGNED_IN_CLOUD_SYNC_INTERVAL_MS);
 
     const flush = () => {
