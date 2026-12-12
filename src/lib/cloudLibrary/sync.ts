@@ -134,8 +134,10 @@ export type PendingPlaybackJump = {
  * `getCurrentTime()` can briefly report a position several seconds off (stale
  * value after a seek, or a one-off spike). Taking that read — especially with
  * a monotonic max — makes the next resume or player rebuild jump the video.
- * A discontinuity (just left buffering, or a pause/hide flush) is trusted.
- * Otherwise a jump is stored only after a later read agrees with it.
+ * A discontinuity just after buffering is trusted. Otherwise a jump is stored
+ * only after a later read is still at that new position. Playback keeps moving,
+ * so that later read may be a few seconds further along; resetting the wait on
+ * every sample would leave progress stuck at the previous resume point.
  */
 export function shouldAcceptPlaybackSample(
   lastSeconds: number,
@@ -154,14 +156,39 @@ export function shouldAcceptPlaybackSample(
   ) {
     return { accept: true, pending: null };
   }
-  if (
+
+  const pendingAge = pending != null ? nowMs - pending.atMs : 0;
+  const pendingSettled =
+    pending != null && pendingAge >= CONFIRMED_JUMP_MIN_AGE_MS;
+  const pendingAgrees =
     pending != null &&
-    nowMs - pending.atMs >= CONFIRMED_JUMP_MIN_AGE_MS &&
-    Math.abs(reportedSeconds - pending.seconds) <= CONFIRMED_JUMP_SLACK_SEC
-  ) {
+    pendingSettled &&
+    Math.abs(reportedSeconds - pending.seconds) <= CONFIRMED_JUMP_SLACK_SEC;
+  /**
+   * After a real seek the playhead does not sit still. A later sample that is
+   * still near that jump, or further ahead, is the position to keep. A spike
+   * that falls back is handled by the steady-playback check above.
+   */
+  const pendingHeldForward =
+    pending != null &&
+    pendingSettled &&
+    pending.seconds > lastSeconds &&
+    reportedSeconds >= pending.seconds - STEADY_BACKWARD_SLACK_SEC;
+
+  if (pendingAgrees || pendingHeldForward) {
     return { accept: true, pending: null };
   }
-  return { accept: false, pending: { seconds: reportedSeconds, atMs: nowMs } };
+
+  const sameDirection =
+    pending != null &&
+    Math.sign(pending.seconds - lastSeconds) === Math.sign(delta);
+  return {
+    accept: false,
+    pending: {
+      seconds: reportedSeconds,
+      atMs: sameDirection ? pending.atMs : nowMs,
+    },
+  };
 }
 
 export function deriveResumeSeconds(

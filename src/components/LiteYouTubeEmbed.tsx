@@ -304,32 +304,37 @@ export function LiteYouTubeEmbed({
 
       const currentTime = readPlayerCurrentTime(player);
       const lastGood = lastRecordedSecondsRef.current;
-      /**
-       * A refresh tears the iframe down. `getCurrentTime()` then comes back
-       * missing or near 0 and would replace the paused timestamp. Keep the
-       * last real sample instead. A visible pause still trusts the clock, so
-       * scrubbing back to the start is saved.
-       */
-      const unloading = document.visibilityState === "hidden";
-      const collapsedClock =
-        currentTime == null || (unloading && Math.floor(currentTime) < 2);
       if (currentTime == null && !(force && lastGood > 0)) {
         return;
       }
       let currentSeconds =
-        force && lastGood > 0 && collapsedClock
+        currentTime == null
           ? lastGood
-          : Math.max(0, Math.floor(currentTime ?? lastGood));
+          : Math.max(0, Math.floor(currentTime));
+      /**
+       * Backgrounding on iOS often cues the embed back at the timestamp it
+       * opened with. That read is behind the position just watched. A forced
+       * flush must not replace the newer sample with that older one. A rewind
+       * the viewer actually made still counts: it goes through buffering first.
+       */
+      const regressed = lastGood > 5 && currentSeconds + 2 < lastGood;
+      const trustJump =
+        acceptDiscontinuityRef.current || (force && !regressed);
 
       const decision = shouldAcceptPlaybackSample(
         lastGood,
         currentSeconds,
         pendingJumpRef.current,
-        force || acceptDiscontinuityRef.current,
+        trustJump,
         Date.now(),
       );
-      pendingJumpRef.current = decision.pending;
-      if (!decision.accept) return;
+      if (!decision.accept && force && regressed && lastGood > 0) {
+        currentSeconds = lastGood;
+        pendingJumpRef.current = null;
+      } else {
+        pendingJumpRef.current = decision.pending;
+        if (!decision.accept) return;
+      }
       acceptDiscontinuityRef.current = false;
 
       const durationRaw = readPlayerDuration(player);
@@ -599,7 +604,24 @@ export function LiteYouTubeEmbed({
       syncCloud?: boolean;
       deferDisk?: boolean;
     }) => {
-      if (!playingRef.current || !playerApiReadyRef.current) return;
+      if (!playerApiReadyRef.current) return;
+      const player = ytPlayerRef.current;
+      if (isYoutubePlayerAttached(player)) {
+        try {
+          const state = player.getPlayerState();
+          if (state === YT.PlayerState.PLAYING) playingRef.current = true;
+          if (
+            state === YT.PlayerState.PAUSED ||
+            state === YT.PlayerState.ENDED ||
+            state === YT.PlayerState.CUED
+          ) {
+            playingRef.current = false;
+          }
+        } catch {
+          /* not ready */
+        }
+      }
+      if (!playingRef.current) return;
       if (Date.now() < postBufferUntilRef.current) return;
       void recordProgressRef.current(opts);
     };
@@ -609,7 +631,16 @@ export function LiteYouTubeEmbed({
     }, PROGRESS_SAMPLE_INTERVAL_MS);
 
     const persistInterval = window.setInterval(() => {
-      sampleIfSettled({ syncCloud: true, deferDisk: true });
+      /**
+       * Write through even while paused. iOS can kill a backgrounded app
+       * before the pause event's save, and a deferred disk write never runs
+       * once the page is frozen.
+       */
+      void recordProgressRef.current({
+        force: true,
+        syncCloud: true,
+        deferDisk: false,
+      });
     }, SIGNED_IN_CLOUD_SYNC_INTERVAL_MS);
 
     const flush = () => {
