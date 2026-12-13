@@ -6,6 +6,7 @@ import { FirstPaintLogo } from "@/components/FirstPaintLogo";
 import {
   COMPACT_LAYOUT_BOOTSTRAP_SCRIPT,
 } from "@/lib/compactLayoutBootstrap";
+import startupScreens from "@/lib/appleStartupScreens.json";
 import { getThemeMetaColors } from "@/theme/tokens";
 import "./globals.css";
 
@@ -17,6 +18,20 @@ export const metadata: Metadata = {
     capable: true,
     title: "CleanTube",
     statusBarStyle: "black-translucent",
+    /**
+     * iOS shows this instead of a blank launch screen, and only if the pixel
+     * size matches the phone. It is not the in-page loader.
+     */
+    startupImage: startupScreens.flatMap((screen) => [
+      {
+        url: `/splash/dark-${screen.width}x${screen.height}.png`,
+        media: `${screen.media} and (prefers-color-scheme: dark)`,
+      },
+      {
+        url: `/splash/light-${screen.width}x${screen.height}.png`,
+        media: `${screen.media} and (prefers-color-scheme: light)`,
+      },
+    ]),
   },
   /** ICO + PNG first so Safari (poor SVG favicon support) picks a raster icon. */
   icons: {
