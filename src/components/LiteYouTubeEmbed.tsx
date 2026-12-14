@@ -358,14 +358,15 @@ export function LiteYouTubeEmbed({
         return;
       }
       /**
-       * Backgrounding cues the embed back at the older timestamp it opened
-       * with. Keep the furthest time already sampled unless this read is the
-       * scrub that just landed.
+       * A save stores this time. Ignore a reading that jumps more than 15
+       * seconds unless the scrub just landed: backgrounding often reports the
+       * timestamp the video opened at, and a one-step spike must not become
+       * the resume point. A rewind that landed is the time to keep.
        */
       if (
         !seekLanded &&
-        lastGood > 5 &&
-        currentSeconds + 2 < lastGood
+        lastGood >= 0 &&
+        Math.abs(currentSeconds - lastGood) > 15
       ) {
         currentSeconds = lastGood;
       }
@@ -401,7 +402,6 @@ export function LiteYouTubeEmbed({
           syncCloud,
           deferDisk,
           persistLocal: persistLocal || seekLanded,
-          replacePosition: seekLanded,
         },
       );
     },

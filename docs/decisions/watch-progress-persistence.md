@@ -13,13 +13,12 @@
 
 ## Decision
 
-Progress tracking saves the furthest position the player has actually reached. It does not move the playhead.
+Progress tracking saves the last real position before a pause, background, or kill. It does not move the playhead.
 
 - While the video is playing, read the player's position about once a second and remember it in a ref. That tick does not update React state, does not write storage, and does not seek.
-- Keep the furthest of that reading and the position already stored. A later lower reading cannot replace it. This is what makes pause, background, and iOS killing the app resume at the latest time instead of an older one.
-- A single reading that jumps more than 15 seconds ahead is not stored until the next sample is still there. A one-off spike must not become the saved position, or the next open seeks there and the video skips forward.
-- A scrub is saved after the player reports the new position, including a rewind. The pause at the start of a drag still reports the old position, so that first read is not the one that sticks.
-- A forced read of exactly 0, or a background read that jumps back to the timestamp the video opened at, keeps the furthest time already stored.
+- A scrub is saved after the player reports the new position. Skipping back 30 seconds or seeking back 10 minutes is the resume time. The pause at the start of a drag still reports the old position, so that first read is not the one that sticks.
+- A reading that jumps more than 15 seconds, and is not that settled scrub, is ignored. That covers a one-off spike (the next open would skip forward) and a background read that snaps back to the timestamp the video opened at.
+- A forced read of exactly 0 keeps the last real position.
 - Write that number to the device and the account every 15 seconds while playing, and on pause, ended, hide, page hide, freeze, and unmount.
 
 Do not "fix" a bad sample by seeking the player. The only seek is once, when a video opens and playback is still at the beginning instead of the saved time. Seeking on a sample, or updating React on every sample, is the stutter.
