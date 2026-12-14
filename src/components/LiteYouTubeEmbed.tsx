@@ -155,8 +155,10 @@ export function LiteYouTubeEmbed({
   const ytPlayerRef = useRef<YT.Player | null>(null);
   const playerApiReadyRef = useRef(false);
   const lastRecordedSecondsRef = useRef(-1);
-  /** Seek / scrub just finished; the next read may replace the furthest time. */
+  /** Seek / scrub in progress. The clock still shows the pre-seek time. */
   const acceptDiscontinuityRef = useRef(false);
+  /** Position when the current scrub started, so we can tell when it landed. */
+  const seekAnchorRef = useRef(-1);
   const playingRef = useRef(false);
   /** User explicitly paused. A player remount must not autoplay over that. */
   const userPausedRef = useRef(false);
@@ -166,6 +168,8 @@ export function LiteYouTubeEmbed({
       syncCloud?: boolean;
       deferDisk?: boolean;
       persistLocal?: boolean;
+      /** Read after a scrub has had time to move the clock. */
+      fromSeek?: boolean;
     }) => Promise<void>
   >(async () => {});
 
@@ -186,6 +190,7 @@ export function LiteYouTubeEmbed({
     userPausedRef.current = false;
     lastRecordedSecondsRef.current = -1;
     acceptDiscontinuityRef.current = false;
+    seekAnchorRef.current = -1;
     attachFailRef.current = 0;
   }, [videoId]);
 
@@ -259,11 +264,13 @@ export function LiteYouTubeEmbed({
       syncCloud = false,
       deferDisk = false,
       persistLocal = false,
+      fromSeek = false,
     }: {
       force?: boolean;
       syncCloud?: boolean;
       deferDisk?: boolean;
       persistLocal?: boolean;
+      fromSeek?: boolean;
     } = {}) => {
       if (!canPersistLibrary) return;
       const root = shellRef.current;
@@ -310,23 +317,30 @@ export function LiteYouTubeEmbed({
         currentTime == null
           ? lastGood
           : Math.max(0, Math.floor(currentTime));
-      if ((force || currentSeconds === 0) && currentSeconds === 0 && lastGood > 0) {
+      if (currentSeconds === 0 && lastGood > 0) {
         currentSeconds = lastGood;
+      }
+      const anchor = seekAnchorRef.current;
+      const seekLanded =
+        fromSeek &&
+        currentTime != null &&
+        (anchor < 0 || Math.abs(currentSeconds - anchor) > 2);
+      if (fromSeek && !seekLanded) {
+        return;
       }
       /**
        * Backgrounding cues the embed back at the older timestamp it opened
-       * with. Keep the furthest time already sampled. A scrub sets
-       * `acceptDiscontinuityRef` first, so that new time is allowed through
-       * and the store still keeps the furthest of the two.
+       * with. Keep the furthest time already sampled unless this read is the
+       * scrub that just landed.
        */
       if (
-        !acceptDiscontinuityRef.current &&
+        !seekLanded &&
         lastGood > 5 &&
         currentSeconds + 2 < lastGood
       ) {
         currentSeconds = lastGood;
       }
-      acceptDiscontinuityRef.current = false;
+      if (seekLanded) acceptDiscontinuityRef.current = false;
 
       const durationRaw = readPlayerDuration(player);
       const durationSeconds =
@@ -354,7 +368,12 @@ export function LiteYouTubeEmbed({
           durationSeconds,
           completed,
         },
-        { syncCloud, deferDisk, persistLocal },
+        {
+          syncCloud,
+          deferDisk,
+          persistLocal: persistLocal || seekLanded,
+          replacePosition: seekLanded,
+        },
       );
     },
     [canPersistLibrary, channelName, thumbnailUrl, title, upsertWatchProgress, videoId],
@@ -459,6 +478,21 @@ export function LiteYouTubeEmbed({
       if (state === YT.PlayerState.BUFFERING) {
         playingRef.current = false;
         acceptDiscontinuityRef.current = true;
+        seekAnchorRef.current = lastRecordedSecondsRef.current;
+        /**
+         * The clock is still on the pre-seek time for a moment. Read again
+         * after it moves, and do not clear the scrub on the stale read.
+         */
+        for (const delay of [400, 1000]) {
+          window.setTimeout(() => {
+            if (!acceptDiscontinuityRef.current) return;
+            void recordProgressRef.current({
+              force: true,
+              syncCloud: true,
+              fromSeek: true,
+            });
+          }, delay);
+        }
         return;
       }
       if (state === YT.PlayerState.PLAYING) {
@@ -474,11 +508,6 @@ export function LiteYouTubeEmbed({
         }
         playingRef.current = true;
         userPausedRef.current = false;
-        if (acceptDiscontinuityRef.current) {
-          window.setTimeout(() => {
-            void recordProgressRef.current({ force: true, syncCloud: true });
-          }, 1000);
-        }
         return;
       }
       playingRef.current = false;
@@ -490,10 +519,21 @@ export function LiteYouTubeEmbed({
           force: true,
           syncCloud: true,
         });
-        if (acceptDiscontinuityRef.current) {
+        /**
+         * A scrub often pauses without a buffering event, and the clock is
+         * still on the old time. Look again once it has moved.
+         */
+        if (!acceptDiscontinuityRef.current) {
+          acceptDiscontinuityRef.current = true;
+          seekAnchorRef.current = lastRecordedSecondsRef.current;
           window.setTimeout(() => {
-            void recordProgressRef.current({ force: true, syncCloud: true });
-          }, 1000);
+            if (!acceptDiscontinuityRef.current) return;
+            void recordProgressRef.current({
+              force: true,
+              syncCloud: true,
+              fromSeek: true,
+            });
+          }, 800);
         }
       }
     };

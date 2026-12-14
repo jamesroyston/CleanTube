@@ -117,6 +117,12 @@ type WatchProgressUpsertOptions = {
    * at the latest position.
    */
   persistLocal?: boolean;
+  /**
+   * A scrub landed on this time. Store it even when it is earlier than the
+   * furthest position. Ordinary samples still keep the furthest time so a
+   * backgrounded player cannot rewind progress to the older open timestamp.
+   */
+  replacePosition?: boolean;
 };
 
 type CloudLibraryContextValue = {
@@ -1057,10 +1063,14 @@ export function CloudLibraryProvider({
 
       // Keep the furthest position reached. A backgrounded player often reports
       // the older timestamp the video opened at; that read must not erase a
-      // later watch or a forward seek.
-      const nextLastPosition = existing
-        ? Math.max(existing.lastPositionSeconds, normalized.lastPositionSeconds)
-        : normalized.lastPositionSeconds;
+      // later watch. A settled scrub passes `replacePosition` so rewinding sticks.
+      const nextLastPosition =
+        options?.replacePosition || !existing
+          ? normalized.lastPositionSeconds
+          : Math.max(
+              existing.lastPositionSeconds,
+              normalized.lastPositionSeconds,
+            );
       const nextCompleted =
         normalized.completed === true
           ? true
