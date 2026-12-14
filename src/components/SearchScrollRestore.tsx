@@ -43,7 +43,10 @@ export function SearchScrollRestore() {
   useLayoutEffect(() => {
     const isHome = pathname === "/";
     const isChannel = pathname.startsWith("/channel/");
-    if (!isHome && !isChannel) return;
+    if (!isHome && !isChannel) {
+      restoredKeyRef.current = null;
+      return;
+    }
 
     const q = new URLSearchParams(search).get("q")?.trim();
     const isForYouHome = isHome && !q;
@@ -81,9 +84,10 @@ export function SearchScrollRestore() {
     };
 
     const landed = (scrollElement: HTMLElement | Window | null) =>
-      saved.videoId != null ||
       Math.abs(readCurrentScrollTop(scrollElement) - saved.scrollTop) <=
         LANDED_TOLERANCE_PX;
+
+    let stableFrames = 0;
 
     const attemptRestore = () => {
       if (cancelled) return;
@@ -93,10 +97,16 @@ export function SearchScrollRestore() {
       /**
        * Re-apply every frame while the grid streams in so the view stays put
        * instead of drifting as rows are added above the saved offset.
+       * A video anchor is not proof the page scrolled: the card can sit in a
+       * horizontal row while the feed itself is still at the top.
        */
       const applied = applyScrollPosition(scrollElement, saved);
+      const inPlace =
+        applied && layoutReady(scrollElement) && landed(scrollElement);
+      if (inPlace) stableFrames += 1;
+      else stableFrames = 0;
 
-      if ((applied && layoutReady(scrollElement) && landed(scrollElement)) || expired) {
+      if ((inPlace && stableFrames >= 2) || expired) {
         consumeScrollPosition(pathname, search);
         return;
       }

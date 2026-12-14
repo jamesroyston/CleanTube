@@ -97,31 +97,19 @@ type LiteYouTubeEmbedProps = {
   onPlayerApiReady?: (ready: boolean) => void;
 };
 
-/** Lock iframe `start` for this video so progress saves do not remount the player. */
-function useCommittedStartSeconds(videoId: string, startSeconds?: number) {
-  const commitRef = useRef<{ videoId: string; start: number | undefined }>({
-    videoId: "",
-    start: undefined,
-  });
-
-  const normalizedStart =
-    startSeconds != null &&
-    Number.isFinite(startSeconds) &&
-    startSeconds > 0
-      ? Math.floor(startSeconds)
-      : undefined;
-
-  if (commitRef.current.videoId !== videoId) {
-    commitRef.current = { videoId, start: normalizedStart };
-  } else if (
-    (commitRef.current.start == null || commitRef.current.start <= 0) &&
-    normalizedStart != null &&
-    normalizedStart > 0
+/**
+ * Iframe `start` for this visit. The watch page freezes the prop so progress
+ * ticks do not remount the player. A later open may pass a new time.
+ */
+function normalizedIframeStart(startSeconds?: number): number | undefined {
+  if (
+    startSeconds == null ||
+    !Number.isFinite(startSeconds) ||
+    startSeconds <= 0
   ) {
-    commitRef.current.start = normalizedStart;
+    return undefined;
   }
-
-  return commitRef.current.start;
+  return Math.floor(startSeconds);
 }
 
 export function LiteYouTubeEmbed({
@@ -183,7 +171,7 @@ export function LiteYouTubeEmbed({
     }) => Promise<void>
   >(async () => {});
 
-  const start = useCommittedStartSeconds(videoId, startSeconds);
+  const start = normalizedIframeStart(startSeconds);
 
   useEffect(() => {
     if (liteYtModuleReady) {
@@ -440,7 +428,15 @@ export function LiteYouTubeEmbed({
         },
       );
     },
-    [canPersistLibrary, channelName, thumbnailUrl, title, upsertWatchProgress, videoId],
+    [
+      canPersistLibrary,
+      channelName,
+      iframeStart,
+      thumbnailUrl,
+      title,
+      upsertWatchProgress,
+      videoId,
+    ],
   );
 
   recordProgressRef.current = recordProgress;
@@ -483,6 +479,7 @@ export function LiteYouTubeEmbed({
 
   useEffect(() => {
     if (!ready) return;
+    onPlayerApiReady?.(false);
 
     let cancelled = false;
     let attachedPlayer: YT.Player | null = null;
@@ -842,7 +839,7 @@ export function LiteYouTubeEmbed({
   const player = (
     <Box ref={assignShellRef} sx={shellSx}>
       <lite-youtube
-        key={`${videoId}-${playerGeneration}`}
+        key={`${videoId}-${iframeStart ?? 0}-${playerGeneration}`}
         videoid={videoId}
         title={title ?? ""}
         params={params.toString()}

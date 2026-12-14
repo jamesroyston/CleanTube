@@ -6,7 +6,14 @@ import Grid from "@mui/material/Grid";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { WatchPlayerToolbar } from "@/components/WatchPlayerToolbar";
 import { useShowBottomNav } from "@/hooks/useCompactViewport";
@@ -195,6 +202,25 @@ export function WatchExperienceClient({
     }
   }
 
+  /**
+   * The watch route stays mounted after you leave, so the frozen open time is
+   * still 0 when the card is opened again with a new `?t=`. A new timestamp
+   * is a new visit and has to win over that freeze.
+   */
+  if (
+    hasUrlStart &&
+    urlStartSeconds != null &&
+    playerMountRef.current?.videoId === videoId &&
+    Math.floor(playerMountRef.current.startSeconds) !==
+      Math.floor(urlStartSeconds)
+  ) {
+    playerMountRef.current = {
+      videoId,
+      startSeconds: urlStartSeconds,
+    };
+    lateResumeCheckedRef.current = null;
+  }
+
   const canMountPlayer =
     canResolveResume && playerMountRef.current?.videoId === videoId;
 
@@ -220,6 +246,16 @@ export function WatchExperienceClient({
     setPlayerApiReady(false);
   }, [videoId]);
 
+  /**
+   * Showing this page again re-runs effects but keeps the ref that already
+   * consumed the one resume seek. Clear it before that seek effect runs.
+   */
+  const resumeVisitRef = useRef(false);
+  useLayoutEffect(() => {
+    if (resumeVisitRef.current) lateResumeCheckedRef.current = null;
+    resumeVisitRef.current = true;
+  }, [videoId]);
+
   const libraryResumeSeconds =
     !hasUrlStart && canPersistLibrary ? getResumeSeconds(videoId) : undefined;
 
@@ -229,15 +265,20 @@ export function WatchExperienceClient({
    * while the file is buffering at the right offset, rebuffers and stutters.
    */
   useEffect(() => {
-    if (!playerApiReady || !canMountPlayer) return;
+    if (!playerApiReady || !canMountPlayer) {
+      lateResumeCheckedRef.current = null;
+      return;
+    }
     if (lateResumeCheckedRef.current === videoId) return;
-    if (canPersistLibrary && !librarySyncSettled) return;
+    if (canPersistLibrary && !librarySyncSettled && !hasUrlStart) return;
     lateResumeCheckedRef.current = videoId;
     const startedAt = playerMountRef.current?.startSeconds ?? 0;
     const target =
-      libraryResumeSeconds != null && libraryResumeSeconds > 0
-        ? libraryResumeSeconds
-        : startedAt;
+      hasUrlStart && urlStartSeconds != null && urlStartSeconds > 0
+        ? urlStartSeconds
+        : libraryResumeSeconds != null && libraryResumeSeconds > 0
+          ? libraryResumeSeconds
+          : startedAt;
     if (target <= 1) return;
     const requestedVideoId = videoId;
     void (async () => {
@@ -294,6 +335,8 @@ export function WatchExperienceClient({
     canPersistLibrary,
     librarySyncSettled,
     libraryResumeSeconds,
+    hasUrlStart,
+    urlStartSeconds,
   ]);
 
   const fetchWatchNext = useCallback(async () => {
