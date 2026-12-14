@@ -307,7 +307,7 @@ function WatchSheet({
                 overflow: "hidden",
                 borderTopLeftRadius: 16,
                 borderTopRightRadius: 16,
-                bgcolor: "glass",
+                bgcolor: "background.paper",
                 boxShadow: "0 -8px 32px rgba(0, 0, 0, 0.28)",
               }
             : { display: "contents" }),
@@ -339,7 +339,7 @@ function WatchSheet({
             flexShrink: 0,
             display: "flex",
             alignItems: "center",
-            bgcolor: "glass",
+            bgcolor: "background.paper",
             pb: 1,
             px: 0.5,
             minHeight: 44,
