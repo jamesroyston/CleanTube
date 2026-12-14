@@ -17,6 +17,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: "CleanTube",
+    statusBarStyle: "black-translucent",
     /**
      * iOS shows this instead of a blank launch screen, and only if the pixel
      * size matches the phone. It is not the in-page loader.
