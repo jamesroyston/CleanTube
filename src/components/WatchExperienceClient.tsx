@@ -270,15 +270,7 @@ export function WatchExperienceClient({
           return;
         }
         const playing = state === YT.PlayerState.PLAYING;
-        const atBeginning = current != null && current < 1;
-        if (playing && current != null && current >= 1) {
-          try {
-            player.seekTo(target, true);
-          } catch {
-            /* player not ready */
-          }
-          return;
-        }
+        const atBeginning = current != null && current < 5;
         if (playing && atBeginning) {
           playingAtStartSince ??= Date.now();
           if (Date.now() - playingAtStartSince >= 800) {

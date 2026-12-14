@@ -13,16 +13,20 @@
 
 ## Decision
 
-CleanTube separates playback progress tracking from persistence:
+Progress tracking saves the furthest position the player has actually reached. It does not move the playhead.
 
-- Sample the active player position in memory every 1 second while playing.
-- For anonymous users, persist progress to `localStorage` every 10 seconds while playing.
-- For signed-in users, sync progress to Supabase every **15 seconds** while playing (production default in `LiteYouTubeEmbed.tsx`).
-- For signed-in users, write `localStorage` only on meaningful lifecycle events: pause, ended, page hide/unload, and component cleanup.
+- While the video is playing, read the player's position about once a second and remember it in a ref. That tick does not update React state, does not write storage, and does not seek.
+- Keep the furthest of that reading and the position already stored. A later lower reading cannot replace it. This is what makes pause, background, and iOS killing the app resume at the latest time instead of an older one.
+- A single reading that jumps more than 15 seconds ahead is not stored until the next sample is still there. A one-off spike must not become the saved position, or the next open seeks there and the video skips forward.
+- A scrub is saved after the player reports the new position, including a rewind. The pause at the start of a drag still reports the old position, so that first read is not the one that sticks.
+- A forced read of exactly 0, or a background read that jumps back to the timestamp the video opened at, keeps the furthest time already stored.
+- Write that number to the device and the account every 15 seconds while playing, and on pause, ended, hide, page hide, freeze, and unmount.
+
+Do not "fix" a bad sample by seeking the player. The only seek is once, when a video opens and playback is still at the beginning instead of the saved time. Seeking on a sample, or updating React on every sample, is the stutter.
 
 ## Rationale
 
-One-second in-memory sampling is cheap: it reads the player time and updates lightweight app state. The jank risk comes from writing too often to synchronous browser storage or from making excessive network/database writes.
+One-second sampling only updates a ref. The jank comes from writing storage or React state on that tick, or from seeking the player because a sample looked wrong.
 
 `localStorage.setItem` blocks the main thread, so it should be batched rather than called every second. Supabase writes should also be throttled to avoid unnecessary network traffic and database churn.
 

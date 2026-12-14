@@ -159,6 +159,13 @@ export function LiteYouTubeEmbed({
   const acceptDiscontinuityRef = useRef(false);
   /** Position when the current scrub started, so we can tell when it landed. */
   const seekAnchorRef = useRef(-1);
+  /**
+   * A one-off reading far ahead of playback. Not stored until the next sample
+   * is still there, so a spike cannot make the next open skip forward.
+   */
+  const pendingSpikeRef = useRef<{ seconds: number; atMs: number } | null>(
+    null,
+  );
   const playingRef = useRef(false);
   /** User explicitly paused. A player remount must not autoplay over that. */
   const userPausedRef = useRef(false);
@@ -191,6 +198,7 @@ export function LiteYouTubeEmbed({
     lastRecordedSecondsRef.current = -1;
     acceptDiscontinuityRef.current = false;
     seekAnchorRef.current = -1;
+    pendingSpikeRef.current = null;
     attachFailRef.current = 0;
   }, [videoId]);
 
@@ -319,6 +327,27 @@ export function LiteYouTubeEmbed({
           : Math.max(0, Math.floor(currentTime));
       if (currentSeconds === 0 && lastGood > 0) {
         currentSeconds = lastGood;
+      }
+      if (!force && !fromSeek && lastGood >= 0) {
+        const delta = currentSeconds - lastGood;
+        if (delta > 15) {
+          const pending = pendingSpikeRef.current;
+          const now = Date.now();
+          const confirmed =
+            pending != null &&
+            now - pending.atMs >= 400 &&
+            currentSeconds >= pending.seconds - 1;
+          if (!confirmed) {
+            pendingSpikeRef.current = {
+              seconds: currentSeconds,
+              atMs: pending?.atMs ?? now,
+            };
+            return;
+          }
+          pendingSpikeRef.current = null;
+        } else {
+          pendingSpikeRef.current = null;
+        }
       }
       const anchor = seekAnchorRef.current;
       const seekLanded =
