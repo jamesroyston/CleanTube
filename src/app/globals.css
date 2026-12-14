@@ -18,21 +18,6 @@ html {
   --ct-app-shell-height: 100dvh;
 }
 
-/**
- * The default iOS PWA status bar already places the layout viewport below the
- * Island/status-bar area. Some iOS releases still expose that same distance as
- * `safe-area-inset-top`; applying it again makes the gap nearly twice as tall.
- */
-@supports (-webkit-touch-callout: none) {
-  @media (display-mode: standalone),
-    (display-mode: fullscreen),
-    (display-mode: minimal-ui) {
-    html {
-      --ct-safe-top: 0px;
-    }
-  }
-}
-
 html[data-watch-sheet="1"] [data-browse-header],
 html[data-watch-sheet="1"] [data-mobile-chrome] {
   visibility: hidden;
