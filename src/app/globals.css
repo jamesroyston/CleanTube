@@ -23,29 +23,6 @@ html[data-watch-sheet="1"] [data-mobile-chrome] {
   visibility: hidden;
 }
 
-/**
- * iOS standalone PWAs with `viewport-fit=cover` and `black-translucent` report
- * `100dvh`, `100svh`, and the initial containing block (`height: 100%`) short
- * by the top status-bar inset (~59px), leaving a dead gap below the bottom app
- * bar (WebKit bug 301108 / 254868). An installed shell has no collapsing URL
- * bar, so `100lvh` is the true full screen height. Scoped to iOS WebKit so
- * Android PWAs keep `100dvh` (resizing with `interactive-widget=resizes-content`).
- */
-@supports (-webkit-touch-callout: none) and (height: 100lvh) {
-  html[data-app-shell="1"],
-  html[data-app-shell-scroll="1"] {
-    --ct-app-shell-height: 100lvh;
-  }
-
-  @media (display-mode: standalone),
-    (display-mode: fullscreen),
-    (display-mode: minimal-ui) {
-    html {
-      --ct-app-shell-height: 100lvh;
-    }
-  }
-}
-
 body {
   min-height: var(--ct-app-shell-height);
 }
@@ -68,8 +45,8 @@ html[data-mobile-experience="1"] body {
  * `position: sticky` chrome behind (webkit.org/b/301172) — that is how the
  * bottom app bar ended up riding up over the middle of the feed.
  *
- * Uses `--ct-app-shell-height` (100lvh on iOS standalone, 100dvh elsewhere)
- * instead of `100%`, because `height: 100%` clips to the shortened ICB on iOS.
+ * Uses `--ct-app-shell-height` (`100dvh`) instead of `100%` so the shell
+ * follows the visible viewport when the keyboard opens.
  */
 html[data-app-shell-scroll="1"],
 html[data-app-shell-scroll="1"] body {
