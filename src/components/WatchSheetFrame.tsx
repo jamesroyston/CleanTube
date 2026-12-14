@@ -4,7 +4,7 @@ import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useAccountSheet } from "@/components/AccountSheet";
 import { resolveWatchBackTarget } from "@/hooks/useWatchBackTarget";
@@ -57,6 +57,7 @@ function WatchSheet({
   const panelRef = useRef<HTMLDivElement>(null);
   const pathRef = useRef(watchPath());
   const shownRef = useRef(false);
+  const playedEntranceRef = useRef(false);
   /**
    * The entrance is not left on the element. Landscape fullscreen sets
    * `animation: none`, and coming back to portrait would start the slide again.
@@ -66,6 +67,7 @@ function WatchSheet({
   );
 
   const finishEntrance = () => {
+    playedEntranceRef.current = true;
     if (pathRef.current) sheetEnteredPaths.add(pathRef.current);
     setEntrance(false);
   };
@@ -125,6 +127,27 @@ function WatchSheet({
     moved: false,
   });
   const closingRef = useRef(false);
+
+  /**
+   * The same watch route stays mounted in a hidden Activity after dismiss, and
+   * the next open of that video shows this DOM again. A swipe leaves the panel
+   * at `translate3d(0, 100%, 0)`, and `closingRef` stays locked, so the reopen
+   * is a blank sheet that cannot be closed. Reset both before paint.
+   */
+  useLayoutEffect(() => {
+    closingRef.current = false;
+    dragRef.current.active = false;
+    const panel = panelRef.current;
+    if (panel && (panel.style.transform || panel.style.transition)) {
+      panel.style.transition = "";
+      panel.style.transform = "";
+    }
+    // Leaving deletes the path so a new visit can slide in. This preserved
+    // instance already did, and should come back at rest instead of off screen.
+    if (playedEntranceRef.current && pathRef.current) {
+      sheetEnteredPaths.add(pathRef.current);
+    }
+  }, [active]);
 
   useEffect(() => {
     const mq = window.matchMedia(MOBILE_LANDSCAPE_QUERY);
