@@ -421,6 +421,20 @@ export function LiteYouTubeEmbed({
     playingRef.current = false;
   }, []);
 
+  /**
+   * Navigation handlers run before React unmounts the watch page. Persist while
+   * the iframe is still attached: once `stopVideo()` or the unmount release
+   * destroys it, the player may no longer expose the position the viewer left.
+   */
+  const flushAndStopPlayer = useCallback(() => {
+    void recordProgressRef.current({
+      force: true,
+      syncCloud: true,
+      persistLocal: true,
+    });
+    stopPlayer();
+  }, [stopPlayer]);
+
   const releasePlayer = useCallback(() => {
     releaseLiteYoutubePlayer(ytPlayerRef.current);
     ytPlayerRef.current = null;
@@ -430,12 +444,13 @@ export function LiteYouTubeEmbed({
   }, [onPlayerApiReady]);
 
   useEffect(() => {
-    const unregister = registerWatchPlayerStop(stopPlayer);
+    const unregister = registerWatchPlayerStop(flushAndStopPlayer);
     return () => {
       unregister();
+      flushAndStopPlayer();
       releasePlayer();
     };
-  }, [stopPlayer, releasePlayer]);
+  }, [flushAndStopPlayer, releasePlayer]);
 
   useEffect(() => {
     if (!ready) return;

@@ -21,6 +21,7 @@ Progress tracking saves the last real position before a pause, background, or ki
 - A background read that snaps back to the timestamp the video opened at is ignored. A rewind you made is not that snap, so it is kept.
 - A forced read of exactly 0 keeps the last real position.
 - Write that number to the device and the account every 15 seconds while playing, and on pause, ended, hide, page hide, freeze, and unmount.
+- On in-app navigation, flush the playhead before calling `stopVideo()` or destroying the iframe. After teardown the YouTube API can no longer provide the position the viewer left.
 
 Do not "fix" a bad sample by seeking the player. The only seek is once, when a video opens and playback is still at the beginning instead of the saved time. Seeking on a sample, or updating React on every sample, is the stutter.
 
