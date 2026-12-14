@@ -29,6 +29,11 @@ import {
   stopLiteYoutubePlayer,
 } from "@/lib/youtubePlayer";
 import { registerWatchPlayerStop } from "@/lib/watchPlayerLifecycle";
+import {
+  decidePlaybackSample,
+  durationForProgress,
+  type PlaybackSample,
+} from "@/lib/watchProgressSample";
 import { MOBILE_LANDSCAPE } from "@/lib/mobileLandscape";
 import { MOBILE_PORTRAIT } from "@/lib/watchLayoutSx";
 
@@ -81,6 +86,83 @@ const LANDSCAPE_FIT_SX = {
 /** Give up on a hung `getYTPlayer()` (iOS after background) and remount. */
 const ATTACH_PLAYER_TIMEOUT_MS = 4_000;
 const ATTACH_REMOUNT_LIMIT = 2;
+/** Clock is already at the resume point. A seek here only rebuffers. */
+const RESUME_MATCH_SECONDS = 8;
+/** Played from the opening this long means the start time did not stick. */
+const RESUME_AT_START_MS = 500;
+/** Keep trying while a paused video is still sitting on the opening frame. */
+const RESUME_SEEK_WINDOW_MS = 30_000;
+
+/**
+ * Seek once to `target` if playback is actually running from the opening.
+ * A clock that is already at `target`, or that has moved on, is left alone.
+ * Returns a cancel function.
+ */
+function scheduleOpenResume(
+  player: YT.Player,
+  target: number,
+  onDone: () => void,
+): () => void {
+  let playingAtStartMs = 0;
+  let lastTick = Date.now();
+  let seekCount = 0;
+  const started = Date.now();
+  const timer = window.setInterval(() => {
+    const now = Date.now();
+    const dt = now - lastTick;
+    lastTick = now;
+    if (!isYoutubePlayerAttached(player) || now - started > RESUME_SEEK_WINDOW_MS) {
+      window.clearInterval(timer);
+      onDone();
+      return;
+    }
+    const current = readPlayerCurrentTime(player);
+    if (current != null && Math.abs(current - target) < RESUME_MATCH_SECONDS) {
+      window.clearInterval(timer);
+      onDone();
+      return;
+    }
+    if (current != null && current > target + RESUME_MATCH_SECONDS) {
+      window.clearInterval(timer);
+      onDone();
+      return;
+    }
+    // Two seeks did not move the clock. Follow wherever playback actually is.
+    if (
+      current != null &&
+      current >= RESUME_MATCH_SECONDS &&
+      seekCount >= 2 &&
+      Math.abs(current - target) >= RESUME_MATCH_SECONDS
+    ) {
+      window.clearInterval(timer);
+      onDone();
+      return;
+    }
+    let state: number | undefined;
+    try {
+      state = player.getPlayerState();
+    } catch {
+      state = undefined;
+    }
+    if (
+      current != null &&
+      current < RESUME_MATCH_SECONDS &&
+      state === YT.PlayerState.PLAYING
+    ) {
+      playingAtStartMs += dt;
+    }
+    if (playingAtStartMs >= RESUME_AT_START_MS && seekCount < 2) {
+      try {
+        player.seekTo(target, true);
+      } catch {
+        /* not ready */
+      }
+      seekCount += 1;
+      playingAtStartMs = 0;
+    }
+  }, 200);
+  return () => window.clearInterval(timer);
+}
 
 type LiteYouTubeEmbedProps = {
   videoId: string;
@@ -155,32 +237,37 @@ export function LiteYouTubeEmbed({
   const ytPlayerRef = useRef<YT.Player | null>(null);
   const playerApiReadyRef = useRef(false);
   const lastRecordedSecondsRef = useRef(-1);
-  /** Seek / scrub in progress. The clock still shows the pre-seek time. */
-  const acceptDiscontinuityRef = useRef(false);
-  /** Position when the current scrub started, so we can tell when it landed. */
-  const seekAnchorRef = useRef(-1);
-  /**
-   * A one-off reading far ahead of playback. Not stored until the next sample
-   * is still there, so a spike cannot make the next open skip forward.
-   */
-  const pendingSpikeRef = useRef<{ seconds: number; atMs: number } | null>(
-    null,
-  );
+  /** Big jump waiting on a second read before it is stored. */
+  const pendingSampleRef = useRef<PlaybackSample | null>(null);
   const playingRef = useRef(false);
   /** User explicitly paused. A player remount must not autoplay over that. */
   const userPausedRef = useRef(false);
+  /** stopVideo is in progress. Readings from that teardown are not a seek. */
+  const suppressSeekConfirmRef = useRef(false);
+  /** Resume seek hasn't reached the saved time yet. Ignore the opening clock. */
+  const resumeArmedRef = useRef(false);
+  const resumeCancelRef = useRef<(() => void) | null>(null);
+  const openStartRef = useRef(0);
+  const resumeTargetRef = useRef(0);
   const recordProgressRef = useRef<
     (opts?: {
       force?: boolean;
       syncCloud?: boolean;
       deferDisk?: boolean;
       persistLocal?: boolean;
-      /** Read after a scrub has had time to move the clock. */
-      fromSeek?: boolean;
+      lifecycleFlush?: boolean;
     }) => Promise<void>
   >(async () => {});
 
   const start = useCommittedStartSeconds(videoId, startSeconds);
+  openStartRef.current = start ?? 0;
+  const resumeTarget =
+    startSeconds != null &&
+    Number.isFinite(startSeconds) &&
+    startSeconds > 1
+      ? Math.floor(startSeconds)
+      : 0;
+  resumeTargetRef.current = resumeTarget;
 
   useEffect(() => {
     if (liteYtModuleReady) {
@@ -196,9 +283,11 @@ export function LiteYouTubeEmbed({
     playingRef.current = false;
     userPausedRef.current = false;
     lastRecordedSecondsRef.current = -1;
-    acceptDiscontinuityRef.current = false;
-    seekAnchorRef.current = -1;
-    pendingSpikeRef.current = null;
+    pendingSampleRef.current = null;
+    suppressSeekConfirmRef.current = false;
+    resumeArmedRef.current = false;
+    resumeCancelRef.current?.();
+    resumeCancelRef.current = null;
     attachFailRef.current = 0;
   }, [videoId]);
 
@@ -272,17 +361,24 @@ export function LiteYouTubeEmbed({
       syncCloud = false,
       deferDisk = false,
       persistLocal = false,
-      fromSeek = false,
+      lifecycleFlush = false,
     }: {
       force?: boolean;
       syncCloud?: boolean;
       deferDisk?: boolean;
       persistLocal?: boolean;
-      fromSeek?: boolean;
+      /** Hide, stop, or unmount. Do not treat a snapped clock as a seek. */
+      lifecycleFlush?: boolean;
     } = {}) => {
       if (!canPersistLibrary) return;
       const root = shellRef.current;
       if (!root || !playerApiReadyRef.current) return;
+
+      const hidden =
+        typeof document !== "undefined" &&
+        document.visibilityState === "hidden";
+      const protectFromSnap =
+        lifecycleFlush || hidden || suppressSeekConfirmRef.current;
 
       let player: YT.Player | null = ytPlayerRef.current;
       if (!isYoutubePlayerAttached(player)) {
@@ -291,7 +387,10 @@ export function LiteYouTubeEmbed({
          * position already sampled still has to reach disk or the next
          * resume keeps an older timestamp.
          */
-        if ((force || persistLocal) && lastRecordedSecondsRef.current > 0) {
+        if (
+          (force || persistLocal || lifecycleFlush) &&
+          lastRecordedSecondsRef.current > 0
+        ) {
           void upsertWatchProgress(
             {
               videoId,
@@ -302,10 +401,10 @@ export function LiteYouTubeEmbed({
               channelName: channelName ?? "Unknown channel",
               lastPositionSeconds: lastRecordedSecondsRef.current,
             },
-            { syncCloud: force, persistLocal: true },
+            { syncCloud: force || lifecycleFlush, persistLocal: true },
           );
         }
-        if (!force) return;
+        if (!force || protectFromSnap) return;
         player = await getAttachedLiteYoutubePlayer(root);
         if (!player) {
           ytPlayerRef.current = null;
@@ -318,75 +417,55 @@ export function LiteYouTubeEmbed({
 
       const currentTime = readPlayerCurrentTime(player);
       const lastGood = lastRecordedSecondsRef.current;
-      if (currentTime == null && !(force && lastGood > 0)) {
-        return;
-      }
-      let currentSeconds =
-        currentTime == null
-          ? lastGood
-          : Math.max(0, Math.floor(currentTime));
-      if (currentSeconds === 0 && lastGood > 0) {
-        currentSeconds = lastGood;
-      }
-      if (!force && !fromSeek && lastGood >= 0) {
-        const delta = currentSeconds - lastGood;
-        if (delta > 15) {
-          const pending = pendingSpikeRef.current;
-          const now = Date.now();
-          const confirmed =
-            pending != null &&
-            now - pending.atMs >= 400 &&
-            currentSeconds >= pending.seconds - 1;
-          if (!confirmed) {
-            pendingSpikeRef.current = {
-              seconds: currentSeconds,
-              atMs: pending?.atMs ?? now,
-            };
-            return;
-          }
-          pendingSpikeRef.current = null;
-        } else {
-          pendingSpikeRef.current = null;
-        }
-      }
-      const anchor = seekAnchorRef.current;
-      const seekLanded =
-        fromSeek &&
-        currentTime != null &&
-        (anchor < 0 || Math.abs(currentSeconds - anchor) > 2);
-      if (fromSeek && !seekLanded) {
-        return;
-      }
-      /**
-       * A pause, hide, or kill is a save event: store the position the player
-       * is actually reporting, including a rewind or a long seek. The quiet
-       * one-second sample still ignores a one-off spike. The only reading we
-       * drop on a save is 0, or a background snap back to the time the video
-       * opened at.
-       */
-      const hidden = document.visibilityState === "hidden";
-      const openedAt = iframeStart ?? 0;
-      const snappedToOpen =
-        hidden &&
-        !seekLanded &&
-        openedAt > 5 &&
-        lastGood > 5 &&
-        Math.abs(currentSeconds - openedAt) < 3 &&
-        Math.abs(lastGood - openedAt) > 15;
-      if (snappedToOpen) {
-        currentSeconds = lastGood;
-      }
-      if (seekLanded) acceptDiscontinuityRef.current = false;
+      const resumeArmed = resumeArmedRef.current;
+      const decision = decidePlaybackSample({
+        currentSeconds: currentTime ?? null,
+        lastAcceptedSeconds: lastGood,
+        openStartSeconds: openStartRef.current,
+        /**
+         * While a resume seek is outstanding, an opening-frame read must not
+         * confirm itself and replace the saved position.
+         */
+        pending: resumeArmed ? null : pendingSampleRef.current,
+        lifecycleFlush: protectFromSnap,
+      });
 
-      const durationRaw = readPlayerDuration(player);
-      const durationSeconds =
-        durationRaw != null ? Math.floor(durationRaw) : undefined;
-      const completed = isNearlyCompleteWatch(durationSeconds, currentSeconds);
+      if (
+        resumeArmed &&
+        !protectFromSnap &&
+        lastGood > 15 &&
+        (decision.acceptSeconds == null ||
+          lastGood > decision.acceptSeconds + RESUME_MATCH_SECONDS)
+      ) {
+        pendingSampleRef.current = null;
+        return;
+      }
+
+      pendingSampleRef.current = decision.pending;
+      if (decision.acceptSeconds == null) return;
+
+      if (
+        resumeArmed &&
+        Math.abs(decision.acceptSeconds - lastGood) <= RESUME_MATCH_SECONDS
+      ) {
+        resumeArmedRef.current = false;
+      }
+
+      const currentSeconds = decision.acceptSeconds;
+      const durationSeconds = durationForProgress(
+        readPlayerDuration(player),
+        currentSeconds,
+      );
+      const completed =
+        durationSeconds == null
+          ? undefined
+          : isNearlyCompleteWatch(durationSeconds, currentSeconds);
 
       if (
         !force &&
         !syncCloud &&
         !persistLocal &&
+        !lifecycleFlush &&
         Math.abs(currentSeconds - lastRecordedSecondsRef.current) < 1
       ) {
         return;
@@ -405,9 +484,9 @@ export function LiteYouTubeEmbed({
           completed,
         },
         {
-          syncCloud,
+          syncCloud: syncCloud || lifecycleFlush,
           deferDisk,
-          persistLocal: persistLocal || seekLanded,
+          persistLocal: persistLocal || decision.seekLanded || lifecycleFlush,
         },
       );
     },
@@ -416,7 +495,42 @@ export function LiteYouTubeEmbed({
 
   recordProgressRef.current = recordProgress;
 
+  const armResume = useCallback((target: number) => {
+    resumeCancelRef.current?.();
+    resumeCancelRef.current = null;
+    if (target <= 1) {
+      resumeArmedRef.current = false;
+      return;
+    }
+    const player = ytPlayerRef.current;
+    if (!isYoutubePlayerAttached(player)) {
+      if (lastRecordedSecondsRef.current < target) {
+        lastRecordedSecondsRef.current = target;
+      }
+      resumeArmedRef.current = true;
+      return;
+    }
+    const current = readPlayerCurrentTime(player);
+    if (current != null && current > target + RESUME_MATCH_SECONDS) {
+      resumeArmedRef.current = false;
+      return;
+    }
+    if (lastRecordedSecondsRef.current < target) {
+      lastRecordedSecondsRef.current = target;
+    }
+    resumeArmedRef.current = true;
+    resumeCancelRef.current = scheduleOpenResume(player, target, () => {
+      resumeArmedRef.current = false;
+    });
+  }, []);
+
   const stopPlayer = useCallback(() => {
+    suppressSeekConfirmRef.current = true;
+    void recordProgressRef.current({
+      force: true,
+      syncCloud: true,
+      lifecycleFlush: true,
+    });
     stopLiteYoutubePlayer(ytPlayerRef.current);
     playingRef.current = false;
   }, []);
@@ -505,34 +619,69 @@ export function LiteYouTubeEmbed({
       forceCaptionsOff(player);
     };
 
+    const seekConfirmTimers: number[] = [];
+    const confirmSeekAfterClockMoves = () => {
+      if (suppressSeekConfirmRef.current) return;
+      if (document.visibilityState === "hidden") return;
+      /**
+       * The clock is still on the pre-seek time for a moment. Read again
+       * after it moves so a scrub, including a rewind, is the time we keep.
+       */
+      for (const delay of [400, 1000]) {
+        seekConfirmTimers.push(
+          window.setTimeout(() => {
+            if (suppressSeekConfirmRef.current) return;
+            if (document.visibilityState === "hidden") return;
+            void recordProgressRef.current({
+              force: true,
+              syncCloud: true,
+              persistLocal: true,
+            });
+          }, delay),
+        );
+      }
+    };
+
     const onStateChange = (event: YT.OnStateChangeEvent) => {
       const player = attachedPlayer;
       if (!isYoutubePlayerAttached(player)) return;
       const state = event.data;
       forceCaptionsOff(player);
+      if (
+        suppressSeekConfirmRef.current &&
+        state !== YT.PlayerState.PLAYING
+      ) {
+        playingRef.current = false;
+        if (
+          state === YT.PlayerState.PAUSED ||
+          state === YT.PlayerState.ENDED
+        ) {
+          void recordProgressRef.current({
+            force: true,
+            syncCloud: true,
+            lifecycleFlush: true,
+          });
+        }
+        return;
+      }
       if (state === YT.PlayerState.BUFFERING) {
         playingRef.current = false;
-        acceptDiscontinuityRef.current = true;
-        seekAnchorRef.current = lastRecordedSecondsRef.current;
-        /**
-         * The clock is still on the pre-seek time for a moment. Read again
-         * after it moves, and do not clear the scrub on the stale read.
-         */
-        for (const delay of [400, 1000]) {
-          window.setTimeout(() => {
-            if (!acceptDiscontinuityRef.current) return;
-            void recordProgressRef.current({
-              force: true,
-              syncCloud: true,
-              fromSeek: true,
-            });
-          }, delay);
-        }
+        confirmSeekAfterClockMoves();
         return;
       }
       if (state === YT.PlayerState.PLAYING) {
         if (holdPause) {
           holdPause = false;
+          const saved = lastRecordedSecondsRef.current;
+          const current = readPlayerCurrentTime(player);
+          if (saved > 15 && (current == null || Math.abs(current - saved) > 8)) {
+            try {
+              player.seekTo(saved, true);
+            } catch {
+              /* not ready */
+            }
+            resumeArmedRef.current = true;
+          }
           try {
             player.pauseVideo();
           } catch {
@@ -541,6 +690,19 @@ export function LiteYouTubeEmbed({
           playingRef.current = false;
           return;
         }
+        if (suppressSeekConfirmRef.current) {
+          const saved = lastRecordedSecondsRef.current;
+          const current = readPlayerCurrentTime(player);
+          if (saved > 15 && (current == null || current < 5)) {
+            try {
+              player.seekTo(saved, true);
+            } catch {
+              /* not ready */
+            }
+            resumeArmedRef.current = true;
+          }
+        }
+        suppressSeekConfirmRef.current = false;
         playingRef.current = true;
         userPausedRef.current = false;
         return;
@@ -554,22 +716,7 @@ export function LiteYouTubeEmbed({
           force: true,
           syncCloud: true,
         });
-        /**
-         * A scrub often pauses without a buffering event, and the clock is
-         * still on the old time. Look again once it has moved.
-         */
-        if (!acceptDiscontinuityRef.current) {
-          acceptDiscontinuityRef.current = true;
-          seekAnchorRef.current = lastRecordedSecondsRef.current;
-          window.setTimeout(() => {
-            if (!acceptDiscontinuityRef.current) return;
-            void recordProgressRef.current({
-              force: true,
-              syncCloud: true,
-              fromSeek: true,
-            });
-          }, 800);
-        }
+        confirmSeekAfterClockMoves();
       }
     };
 
@@ -644,6 +791,7 @@ export function LiteYouTubeEmbed({
             height: shell.clientHeight,
           });
         }
+        armResume(resumeTargetRef.current);
         player.addEventListener("onStateChange", onStateChange);
         return;
       }
@@ -652,6 +800,7 @@ export function LiteYouTubeEmbed({
     return () => {
       cancelled = true;
       window.clearTimeout(clearHoldPause);
+      for (const timer of seekConfirmTimers) window.clearTimeout(timer);
       window.clearInterval(captionPoll);
       window.removeEventListener("keydown", onCaptionKey);
       window.removeEventListener("blur", onIframeFocus);
@@ -664,7 +813,16 @@ export function LiteYouTubeEmbed({
         }
       }
     };
-  }, [ready, videoId, playerGeneration, onPlayerApiReady]);
+  }, [armResume, ready, videoId, playerGeneration, onPlayerApiReady]);
+
+  useEffect(() => {
+    if (!ready || !playerApiReadyRef.current) return;
+    armResume(resumeTarget);
+    return () => {
+      resumeCancelRef.current?.();
+      resumeCancelRef.current = null;
+    };
+  }, [armResume, ready, resumeTarget, playerGeneration]);
 
   useEffect(() => {
     if (!ready || !canPersistLibrary) return;
@@ -713,11 +871,8 @@ export function LiteYouTubeEmbed({
       void recordProgressRef.current({
         force: true,
         syncCloud: true,
+        lifecycleFlush: true,
       });
-    };
-
-    const flushIfHidden = () => {
-      if (document.visibilityState === "hidden") flush();
     };
 
     const enforcePauseIfUserPaused = () => {
@@ -735,8 +890,51 @@ export function LiteYouTubeEmbed({
       }
     };
 
+    /**
+     * Coming back to the app often leaves the same player sitting on the
+     * opening frame. Put it back on the last real position once.
+     */
+    let restoreTimers: number[] = [];
+    const clearRestore = () => {
+      for (const timer of restoreTimers) window.clearTimeout(timer);
+      restoreTimers = [];
+    };
+    const restoreSnappedPlayhead = () => {
+      if (document.visibilityState !== "visible") return;
+      if (suppressSeekConfirmRef.current) return;
+      const player = ytPlayerRef.current;
+      if (!isYoutubePlayerAttached(player)) return;
+      const saved = lastRecordedSecondsRef.current;
+      const current = readPlayerCurrentTime(player);
+      if (current == null || saved <= 15) return;
+      const open = openStartRef.current;
+      const snapped = current < 5 || Math.abs(current - open) <= 3;
+      if (!snapped || saved - current <= 15) return;
+      resumeArmedRef.current = true;
+      try {
+        player.seekTo(saved, true);
+      } catch {
+        /* not ready */
+      }
+      if (userPausedRef.current) {
+        try {
+          player.pauseVideo();
+        } catch {
+          /* not ready */
+        }
+      }
+    };
+
     const onVisibilityChange = () => {
-      flushIfHidden();
+      if (document.visibilityState === "hidden") {
+        clearRestore();
+        flush();
+        return;
+      }
+      restoreSnappedPlayhead();
+      for (const delay of [400, 1200]) {
+        restoreTimers.push(window.setTimeout(restoreSnappedPlayhead, delay));
+      }
       enforcePauseIfUserPaused();
     };
 
@@ -750,6 +948,7 @@ export function LiteYouTubeEmbed({
       window.clearInterval(sampleInterval);
       window.clearInterval(localInterval);
       window.clearInterval(persistInterval);
+      clearRestore();
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       if ("onfreeze" in document) {

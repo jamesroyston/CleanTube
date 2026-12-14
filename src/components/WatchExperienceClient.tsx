@@ -30,10 +30,6 @@ import { WatchNextSidebar } from "@/components/WatchNextSidebar";
 import type { VideoSummary } from "@/components/VideoSummary";
 import { useCloudLibrary } from "@/context/CloudLibraryContext";
 import { readFetchJson } from "@/lib/fetchJson";
-import {
-  getAttachedLiteYoutubePlayer,
-  readPlayerCurrentTime,
-} from "@/lib/youtubePlayer";
 import { MOBILE_LANDSCAPE } from "@/lib/mobileLandscape";
 import {
   watchBelowPlayerPadSx,
@@ -49,13 +45,6 @@ import type { WatchVideoComments, WatchVideoDetails } from "@/lib/youtubeTypes";
 
 /** Longest the player waits for cloud progress before mounting anyway. */
 const RESUME_SYNC_WAIT_MS = 4_000;
-/** Late resume only jumps if playback has not really started yet. */
-const LATE_RESUME_MAX_PLAYED_SECONDS = 5;
-/**
- * `seekTo` snaps to a keyframe and rebuffers. A correction of only a few
- * seconds shows up as a stutter and a skip, so leave small gaps alone.
- */
-const LATE_RESUME_MIN_GAP_SECONDS = 8;
 
 type WatchNextApiResponse = {
   videos?: VideoSummary[];
@@ -160,50 +149,48 @@ export function WatchExperienceClient({
     startSeconds,
   ]);
 
-  /** Freeze start at first player mount so progress saves do not remount the iframe. */
-  const playerMountRef = useRef<{
+  /**
+   * Freeze the resume target once cloud sync has landed. Until then a local
+   * mirror can still be replaced by the newer account row. After that, live
+   * playback samples must not flow back in as a new start time.
+   */
+  const [resumeLatch, setResumeLatch] = useState<{
     videoId: string;
     startSeconds: number;
+    includesCloud: boolean;
   } | null>(null);
-  const playerHasMountedRef = useRef(false);
-  const lateResumeCheckedRef = useRef<string | null>(null);
-
-  if (
-    playerMountRef.current &&
-    playerMountRef.current.videoId !== videoId
-  ) {
-    playerMountRef.current = null;
-    playerHasMountedRef.current = false;
-    lateResumeCheckedRef.current = null;
-  }
 
   if (canResolveResume) {
-    const prev = playerMountRef.current;
-    if (!prev || prev.videoId !== videoId) {
-      playerMountRef.current = {
+    const includesCloud =
+      hasUrlStart || !canPersistLibrary || librarySyncSettled;
+    const nextStart = effectiveStartSeconds;
+    const previous = resumeLatch?.videoId === videoId ? resumeLatch : null;
+    let next = previous;
+    if (!previous) {
+      next = { videoId, startSeconds: nextStart, includesCloud };
+    } else if (!previous.includesCloud && includesCloud) {
+      next = { videoId, startSeconds: nextStart, includesCloud };
+    } else if (previous.startSeconds <= 0 && nextStart > 0) {
+      next = {
         videoId,
-        startSeconds: effectiveStartSeconds,
-      };
-    } else if (
-      !playerHasMountedRef.current &&
-      prev.startSeconds !== effectiveStartSeconds
-    ) {
-      playerMountRef.current = {
-        videoId,
-        startSeconds: effectiveStartSeconds,
+        startSeconds: nextStart,
+        includesCloud: includesCloud || previous.includesCloud,
       };
     }
+    if (next !== resumeLatch) {
+      setResumeLatch(next);
+    }
+  } else if (resumeLatch && resumeLatch.videoId !== videoId) {
+    setResumeLatch(null);
   }
 
   const canMountPlayer =
-    canResolveResume && playerMountRef.current?.videoId === videoId;
-
-  if (canMountPlayer) {
-    playerHasMountedRef.current = true;
-  }
+    canResolveResume && resumeLatch?.videoId === videoId;
 
   const playerStartSeconds =
-    playerMountRef.current?.startSeconds ?? effectiveStartSeconds;
+    resumeLatch?.videoId === videoId
+      ? resumeLatch.startSeconds
+      : effectiveStartSeconds;
 
   const [watchNextVideos, setWatchNextVideos] =
     useState<VideoSummary[]>(watchNextInitial);
@@ -219,82 +206,6 @@ export function WatchExperienceClient({
   useEffect(() => {
     setPlayerApiReady(false);
   }, [videoId]);
-
-  const libraryResumeSeconds =
-    !hasUrlStart && canPersistLibrary ? getResumeSeconds(videoId) : undefined;
-
-  /**
-   * The embed opens at `start`. One correction seek runs only if playback has
-   * actually begun at the beginning. Seeking while the clock is still 0, or
-   * while the file is buffering at the right offset, rebuffers and stutters.
-   */
-  useEffect(() => {
-    if (!playerApiReady || !canMountPlayer) return;
-    if (lateResumeCheckedRef.current === videoId) return;
-    if (canPersistLibrary && !librarySyncSettled) return;
-    lateResumeCheckedRef.current = videoId;
-    const startedAt = playerMountRef.current?.startSeconds ?? 0;
-    const target =
-      libraryResumeSeconds != null && libraryResumeSeconds > 0
-        ? libraryResumeSeconds
-        : startedAt;
-    if (target <= 1) return;
-    const requestedVideoId = videoId;
-    void (async () => {
-      const player = await getAttachedLiteYoutubePlayer(
-        playerShellRef.current,
-        2_000,
-      );
-      if (!player || lateResumeCheckedRef.current !== requestedVideoId) return;
-
-      let playingAtStartSince: number | null = null;
-      const deadline = Date.now() + 2_500;
-      while (
-        Date.now() < deadline &&
-        lateResumeCheckedRef.current === requestedVideoId
-      ) {
-        let state: number | undefined;
-        try {
-          state = player.getPlayerState();
-        } catch {
-          state = undefined;
-        }
-        const current = readPlayerCurrentTime(player);
-        if (
-          current != null &&
-          target - current < LATE_RESUME_MIN_GAP_SECONDS
-        ) {
-          return;
-        }
-        if (current != null && current > target + LATE_RESUME_MAX_PLAYED_SECONDS) {
-          return;
-        }
-        const playing = state === YT.PlayerState.PLAYING;
-        const atBeginning = current != null && current < 5;
-        if (playing && atBeginning) {
-          playingAtStartSince ??= Date.now();
-          if (Date.now() - playingAtStartSince >= 800) {
-            try {
-              player.seekTo(target, true);
-            } catch {
-              /* player not ready */
-            }
-            return;
-          }
-        } else {
-          playingAtStartSince = null;
-        }
-        await new Promise((resolve) => window.setTimeout(resolve, 200));
-      }
-    })();
-  }, [
-    playerApiReady,
-    canMountPlayer,
-    videoId,
-    canPersistLibrary,
-    librarySyncSettled,
-    libraryResumeSeconds,
-  ]);
 
   const fetchWatchNext = useCallback(async () => {
     const response = await fetch(

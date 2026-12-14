@@ -1058,12 +1058,12 @@ export function CloudLibraryProvider({
       // The embed already dropped readings that are not the real playhead.
       // Store that time, including a rewind. Do not keep a further time over it.
       const nextLastPosition = normalized.lastPositionSeconds;
+      // `completed` omitted means the duration was unreadable. Keep the flag
+      // we already have so a teardown read cannot mark the video finished.
       const nextCompleted =
-        normalized.completed === true
-          ? true
-          : existing?.completed === true && normalized.completed === false
-            ? false
-            : existing?.completed === true;
+        input.completed == null
+          ? existing?.completed === true
+          : input.completed === true;
       const nextEverCompleted =
         nextCompleted === true
           ? true

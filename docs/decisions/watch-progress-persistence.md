@@ -16,13 +16,12 @@
 Progress tracking saves the last real position before a pause, background, or kill. It does not move the playhead.
 
 - While the video is playing, read the player's position about once a second and remember it in a ref. That tick does not update React state, does not write storage, and does not seek.
-- A scrub is saved after the player reports the new position. Skipping back 30 seconds or seeking back 10 minutes is the resume time. The pause at the start of a drag still reports the old position, so that first read is not the one that sticks.
-- A one-second sample that jumps more than 15 seconds is not stored until the next sample is still there. A pause, hide, or kill does store that position: that is where you left the video.
-- A background read that snaps back to the timestamp the video opened at is ignored. A rewind you made is not that snap, so it is kept.
-- A forced read of exactly 0 keeps the last real position.
+- A scrub is saved once the new position shows up on two reads, or immediately when the jump is 15 seconds or less. Skipping back 30 seconds or seeking back 10 minutes is the resume time. The pause at the start of a drag still reports the old position, so that first read is not the one that sticks.
+- A single reading that jumps more than 15 seconds is not stored yet. If the next read is back with playback, the spike is dropped. If the next read is still at the new time, that time is the resume point, including a rewind.
+- On pause, hide, page hide, freeze, stop, and unmount, store the player clock. A read of exactly 0, or a read that snapped back to the timestamp the video opened at, keeps the last real position instead. A clock that moved forward because playback continued is kept, even when it jumped more than 15 seconds.
 - Write that number to the device and the account every 15 seconds while playing, and on pause, ended, hide, page hide, freeze, and unmount.
 
-Do not "fix" a bad sample by seeking the player. The only seek is once, when a video opens and playback is still at the beginning instead of the saved time. Seeking on a sample, or updating React on every sample, is the stutter.
+The player opens at the saved time. If playback is actually running from the beginning, seek once to that time. Coming back to a backgrounded app seeks once when the clock has snapped back to the opening. Do not seek on ordinary samples. Seeking on a sample, or updating React on every sample, is the stutter.
 
 ## Rationale
 
