@@ -15,7 +15,7 @@
 
 Progress tracking saves the last real position before a pause, background, or kill. It does not move the playhead.
 
-- While the video is playing, read the player's position about once a second and remember it in a ref. That tick does not update React state, does not write storage, and does not seek.
+- Read the player's position about once a second and remember changes in a ref. Do not require a `PLAYING` event first: the iframe can continue playback without delivering one. An unchanged paused position is discarded before React, storage, or cloud work.
 - A scrub is saved after the player reports the new position. Skipping back 30 seconds or seeking back 10 minutes is the resume time. The pause at the start of a drag still reports the old position, so that first read is not the one that sticks.
 - A one-second sample that jumps more than 15 seconds is not stored until the next sample is still there. A pause, hide, or kill does store that position: that is where you left the video.
 - A lifecycle read that snaps back to the timestamp the video opened at is ignored, even when `pagehide` fires before `visibilityState` becomes hidden. A confirmed rewind you made is not that snap, so it is kept.
