@@ -237,6 +237,8 @@ export function LiteYouTubeEmbed({
   const ytPlayerRef = useRef<YT.Player | null>(null);
   const playerApiReadyRef = useRef(false);
   const lastRecordedSecondsRef = useRef(-1);
+  /** Position last sent to the account. A kill before the next checkpoint keeps this. */
+  const lastCloudWriteSecondsRef = useRef(-1);
   /** Big jump waiting on a second read before it is stored. */
   const pendingSampleRef = useRef<PlaybackSample | null>(null);
   const playingRef = useRef(false);
@@ -283,6 +285,7 @@ export function LiteYouTubeEmbed({
     playingRef.current = false;
     userPausedRef.current = false;
     lastRecordedSecondsRef.current = -1;
+    lastCloudWriteSecondsRef.current = -1;
     pendingSampleRef.current = null;
     suppressSeekConfirmRef.current = false;
     resumeArmedRef.current = false;
@@ -430,14 +433,17 @@ export function LiteYouTubeEmbed({
         lifecycleFlush: protectFromSnap,
       });
 
+      /**
+       * A resume seek has not moved the clock off the opening yet. Ignore that
+       * frame. A position ahead of the saved time is real playback and must
+       * be kept, or the next open stays on the old checkpoint.
+       */
       if (
         resumeArmed &&
         !protectFromSnap &&
-        lastGood > 15 &&
-        (decision.acceptSeconds == null ||
-          lastGood > decision.acceptSeconds + RESUME_MATCH_SECONDS)
+        decision.acceptSeconds != null &&
+        lastGood > decision.acceptSeconds + RESUME_MATCH_SECONDS
       ) {
-        pendingSampleRef.current = null;
         return;
       }
 
@@ -472,6 +478,15 @@ export function LiteYouTubeEmbed({
       }
 
       lastRecordedSecondsRef.current = currentSeconds;
+      const sinceCloud = Math.abs(
+        currentSeconds - lastCloudWriteSecondsRef.current,
+      );
+      const writeCloud =
+        syncCloud ||
+        lifecycleFlush ||
+        lastCloudWriteSecondsRef.current < 0 ||
+        sinceCloud >= 10;
+      if (writeCloud) lastCloudWriteSecondsRef.current = currentSeconds;
       void upsertWatchProgress(
         {
           videoId,
@@ -484,9 +499,10 @@ export function LiteYouTubeEmbed({
           completed,
         },
         {
-          syncCloud: syncCloud || lifecycleFlush,
+          syncCloud: writeCloud,
           deferDisk,
-          persistLocal: persistLocal || decision.seekLanded || lifecycleFlush,
+          persistLocal:
+            persistLocal || decision.seekLanded || lifecycleFlush || writeCloud,
         },
       );
     },
@@ -827,43 +843,30 @@ export function LiteYouTubeEmbed({
   useEffect(() => {
     if (!ready || !canPersistLibrary) return;
 
-    const sampleIfSettled = (opts?: {
+    const sampleClock = (opts?: {
       syncCloud?: boolean;
       deferDisk?: boolean;
       persistLocal?: boolean;
     }) => {
       if (!playerApiReadyRef.current) return;
       /**
-       * While playing, trust `onStateChange`. Polling `getPlayerState` on the
-       * one-second tick competes with decode. Only check if we think playback
-       * is stopped, so a missed PLAYING event can still resume sampling.
+       * Read the clock even when the player never reports PLAYING. On a phone
+       * that state often stays buffering, and gating on it froze progress at
+       * the last checkpoint that had been saved.
        */
-      if (!playingRef.current) {
-        const player = ytPlayerRef.current;
-        if (isYoutubePlayerAttached(player)) {
-          try {
-            if (player.getPlayerState() === YT.PlayerState.PLAYING) {
-              playingRef.current = true;
-            }
-          } catch {
-            /* not ready */
-          }
-        }
-      }
-      if (!playingRef.current) return;
       void recordProgressRef.current(opts);
     };
 
     const sampleInterval = window.setInterval(() => {
-      sampleIfSettled();
+      sampleClock();
     }, PROGRESS_SAMPLE_INTERVAL_MS);
 
     const localInterval = window.setInterval(() => {
-      sampleIfSettled({ persistLocal: true });
+      sampleClock({ persistLocal: true });
     }, 5_000);
 
     const persistInterval = window.setInterval(() => {
-      sampleIfSettled({ syncCloud: true });
+      sampleClock({ syncCloud: true, persistLocal: true });
     }, SIGNED_IN_CLOUD_SYNC_INTERVAL_MS);
 
     const flush = () => {
