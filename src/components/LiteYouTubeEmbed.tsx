@@ -29,6 +29,7 @@ import {
   stopLiteYoutubePlayer,
 } from "@/lib/youtubePlayer";
 import { registerWatchPlayerStop } from "@/lib/watchPlayerLifecycle";
+import { playerResetToOpenedPosition } from "@/lib/watchProgressSample";
 import { MOBILE_LANDSCAPE } from "@/lib/mobileLandscape";
 import { MOBILE_PORTRAIT } from "@/lib/watchLayoutSx";
 
@@ -155,6 +156,8 @@ export function LiteYouTubeEmbed({
   const ytPlayerRef = useRef<YT.Player | null>(null);
   const playerApiReadyRef = useRef(false);
   const lastRecordedSecondsRef = useRef(-1);
+  const lastLocalPersistedSecondsRef = useRef(-1);
+  const lastCloudSyncedSecondsRef = useRef(-1);
   /** Seek / scrub in progress. The clock still shows the pre-seek time. */
   const acceptDiscontinuityRef = useRef(false);
   /** Position when the current scrub started, so we can tell when it landed. */
@@ -196,6 +199,8 @@ export function LiteYouTubeEmbed({
     playingRef.current = false;
     userPausedRef.current = false;
     lastRecordedSecondsRef.current = -1;
+    lastLocalPersistedSecondsRef.current = -1;
+    lastCloudSyncedSecondsRef.current = -1;
     acceptDiscontinuityRef.current = false;
     seekAnchorRef.current = -1;
     pendingSpikeRef.current = null;
@@ -282,7 +287,7 @@ export function LiteYouTubeEmbed({
     } = {}) => {
       if (!canPersistLibrary) return;
       const root = shellRef.current;
-      if (!root || !playerApiReadyRef.current) return;
+      if (!root) return;
 
       let player: YT.Player | null = ytPlayerRef.current;
       if (!isYoutubePlayerAttached(player)) {
@@ -291,7 +296,16 @@ export function LiteYouTubeEmbed({
          * position already sampled still has to reach disk or the next
          * resume keeps an older timestamp.
          */
-        if ((force || persistLocal) && lastRecordedSecondsRef.current > 0) {
+        if (
+          (force || syncCloud || persistLocal) &&
+          lastRecordedSecondsRef.current > 0
+        ) {
+          if (syncCloud || force) {
+            lastCloudSyncedSecondsRef.current =
+              lastRecordedSecondsRef.current;
+          }
+          lastLocalPersistedSecondsRef.current =
+            lastRecordedSecondsRef.current;
           void upsertWatchProgress(
             {
               videoId,
@@ -328,6 +342,7 @@ export function LiteYouTubeEmbed({
       if (currentSeconds === 0 && lastGood > 0) {
         currentSeconds = lastGood;
       }
+      if (currentSeconds <= 0 && lastGood <= 0) return;
       if (!force && !fromSeek && lastGood >= 0) {
         const delta = currentSeconds - lastGood;
         if (delta > 15) {
@@ -364,15 +379,13 @@ export function LiteYouTubeEmbed({
        * drop on a save is 0, or a background snap back to the time the video
        * opened at.
        */
-      const hidden = document.visibilityState === "hidden";
       const openedAt = iframeStart ?? 0;
-      const snappedToOpen =
-        hidden &&
-        !seekLanded &&
-        openedAt > 5 &&
-        lastGood > 5 &&
-        Math.abs(currentSeconds - openedAt) < 3 &&
-        Math.abs(lastGood - openedAt) > 15;
+      const snappedToOpen = playerResetToOpenedPosition({
+        currentSeconds,
+        lastRecordedSeconds: lastGood,
+        openedAtSeconds: openedAt,
+        seekLanded,
+      });
       if (snappedToOpen) {
         currentSeconds = lastGood;
       }
@@ -382,17 +395,33 @@ export function LiteYouTubeEmbed({
       const durationSeconds =
         durationRaw != null ? Math.floor(durationRaw) : undefined;
       const completed = isNearlyCompleteWatch(durationSeconds, currentSeconds);
+      const positionChanged =
+        Math.abs(currentSeconds - lastRecordedSecondsRef.current) >= 1;
 
-      if (
-        !force &&
-        !syncCloud &&
-        !persistLocal &&
-        Math.abs(currentSeconds - lastRecordedSecondsRef.current) < 1
-      ) {
-        return;
+      if (!force) {
+        if (
+          syncCloud &&
+          currentSeconds === lastCloudSyncedSecondsRef.current
+        ) {
+          return;
+        }
+        if (
+          persistLocal &&
+          !syncCloud &&
+          currentSeconds === lastLocalPersistedSecondsRef.current
+        ) {
+          return;
+        }
+        if (!syncCloud && !persistLocal && !positionChanged) return;
       }
 
       lastRecordedSecondsRef.current = currentSeconds;
+      if (syncCloud) {
+        lastCloudSyncedSecondsRef.current = currentSeconds;
+        lastLocalPersistedSecondsRef.current = currentSeconds;
+      } else if (persistLocal) {
+        lastLocalPersistedSecondsRef.current = currentSeconds;
+      }
       void upsertWatchProgress(
         {
           videoId,
@@ -421,6 +450,20 @@ export function LiteYouTubeEmbed({
     playingRef.current = false;
   }, []);
 
+  /**
+   * Navigation handlers run before React unmounts the watch page. Persist while
+   * the iframe is still attached: once `stopVideo()` or the unmount release
+   * destroys it, the player may no longer expose the position the viewer left.
+   */
+  const flushAndStopPlayer = useCallback(() => {
+    void recordProgressRef.current({
+      force: true,
+      syncCloud: true,
+      persistLocal: true,
+    });
+    stopPlayer();
+  }, [stopPlayer]);
+
   const releasePlayer = useCallback(() => {
     releaseLiteYoutubePlayer(ytPlayerRef.current);
     ytPlayerRef.current = null;
@@ -430,12 +473,13 @@ export function LiteYouTubeEmbed({
   }, [onPlayerApiReady]);
 
   useEffect(() => {
-    const unregister = registerWatchPlayerStop(stopPlayer);
+    const unregister = registerWatchPlayerStop(flushAndStopPlayer);
     return () => {
       unregister();
+      flushAndStopPlayer();
       releasePlayer();
     };
-  }, [stopPlayer, releasePlayer]);
+  }, [flushAndStopPlayer, releasePlayer]);
 
   useEffect(() => {
     if (!ready) return;
@@ -674,25 +718,11 @@ export function LiteYouTubeEmbed({
       deferDisk?: boolean;
       persistLocal?: boolean;
     }) => {
-      if (!playerApiReadyRef.current) return;
       /**
-       * While playing, trust `onStateChange`. Polling `getPlayerState` on the
-       * one-second tick competes with decode. Only check if we think playback
-       * is stopped, so a missed PLAYING event can still resume sampling.
+       * The iframe can keep playing without delivering a PLAYING event or a
+       * reliable state read. The changing playhead is the source of truth;
+       * recordProgress deduplicates paused positions before disk/cloud writes.
        */
-      if (!playingRef.current) {
-        const player = ytPlayerRef.current;
-        if (isYoutubePlayerAttached(player)) {
-          try {
-            if (player.getPlayerState() === YT.PlayerState.PLAYING) {
-              playingRef.current = true;
-            }
-          } catch {
-            /* not ready */
-          }
-        }
-      }
-      if (!playingRef.current) return;
       void recordProgressRef.current(opts);
     };
 
@@ -709,7 +739,6 @@ export function LiteYouTubeEmbed({
     }, SIGNED_IN_CLOUD_SYNC_INTERVAL_MS);
 
     const flush = () => {
-      if (!playerApiReadyRef.current) return;
       void recordProgressRef.current({
         force: true,
         syncCloud: true,
