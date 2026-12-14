@@ -29,6 +29,7 @@ import {
   stopLiteYoutubePlayer,
 } from "@/lib/youtubePlayer";
 import { registerWatchPlayerStop } from "@/lib/watchPlayerLifecycle";
+import { playerResetToOpenedPosition } from "@/lib/watchProgressSample";
 import { MOBILE_LANDSCAPE } from "@/lib/mobileLandscape";
 import { MOBILE_PORTRAIT } from "@/lib/watchLayoutSx";
 
@@ -364,15 +365,13 @@ export function LiteYouTubeEmbed({
        * drop on a save is 0, or a background snap back to the time the video
        * opened at.
        */
-      const hidden = document.visibilityState === "hidden";
       const openedAt = iframeStart ?? 0;
-      const snappedToOpen =
-        hidden &&
-        !seekLanded &&
-        openedAt > 5 &&
-        lastGood > 5 &&
-        Math.abs(currentSeconds - openedAt) < 3 &&
-        Math.abs(lastGood - openedAt) > 15;
+      const snappedToOpen = playerResetToOpenedPosition({
+        currentSeconds,
+        lastRecordedSeconds: lastGood,
+        openedAtSeconds: openedAt,
+        seekLanded,
+      });
       if (snappedToOpen) {
         currentSeconds = lastGood;
       }
