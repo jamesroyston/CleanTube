@@ -358,16 +358,22 @@ export function LiteYouTubeEmbed({
         return;
       }
       /**
-       * A save stores this time. Ignore a reading that jumps more than 15
-       * seconds unless the scrub just landed: backgrounding often reports the
-       * timestamp the video opened at, and a one-step spike must not become
-       * the resume point. A rewind that landed is the time to keep.
+       * A pause, hide, or kill is a save event: store the position the player
+       * is actually reporting, including a rewind or a long seek. The quiet
+       * one-second sample still ignores a one-off spike. The only reading we
+       * drop on a save is 0, or a background snap back to the time the video
+       * opened at.
        */
-      if (
+      const hidden = document.visibilityState === "hidden";
+      const openedAt = iframeStart ?? 0;
+      const snappedToOpen =
+        hidden &&
         !seekLanded &&
-        lastGood >= 0 &&
-        Math.abs(currentSeconds - lastGood) > 15
-      ) {
+        openedAt > 5 &&
+        lastGood > 5 &&
+        Math.abs(currentSeconds - openedAt) < 3 &&
+        Math.abs(lastGood - openedAt) > 15;
+      if (snappedToOpen) {
         currentSeconds = lastGood;
       }
       if (seekLanded) acceptDiscontinuityRef.current = false;
