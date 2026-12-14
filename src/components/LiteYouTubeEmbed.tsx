@@ -597,6 +597,7 @@ export function LiteYouTubeEmbed({
     const sampleIfSettled = (opts?: {
       syncCloud?: boolean;
       deferDisk?: boolean;
+      persistLocal?: boolean;
     }) => {
       if (!playerApiReadyRef.current) return;
       /**
