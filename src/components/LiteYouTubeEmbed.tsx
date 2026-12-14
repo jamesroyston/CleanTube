@@ -180,6 +180,9 @@ export function LiteYouTubeEmbed({
       force?: boolean;
       syncCloud?: boolean;
       deferDisk?: boolean;
+      persistLocal?: boolean;
+      /** The playhead has had time to land after a scrub. */
+      acceptSeek?: boolean;
     }) => Promise<void>
   >(async () => {});
 
@@ -274,10 +277,14 @@ export function LiteYouTubeEmbed({
       force = false,
       syncCloud = false,
       deferDisk = false,
+      persistLocal = false,
+      acceptSeek = false,
     }: {
       force?: boolean;
       syncCloud?: boolean;
       deferDisk?: boolean;
+      persistLocal?: boolean;
+      acceptSeek?: boolean;
     } = {}) => {
       if (!canPersistLibrary) return;
       const root = shellRef.current;
@@ -285,6 +292,26 @@ export function LiteYouTubeEmbed({
 
       let player: YT.Player | null = ytPlayerRef.current;
       if (!isYoutubePlayerAttached(player)) {
+        /**
+         * iOS can detach the iframe before the background flush runs. The
+         * position already sampled still has to reach disk or the next
+         * resume keeps an older timestamp.
+         */
+        if ((force || persistLocal) && lastRecordedSecondsRef.current > 0) {
+          void upsertWatchProgress(
+            {
+              videoId,
+              title: title ?? "Video",
+              thumbnailUrl:
+                thumbnailUrl ??
+                `https://i.ytimg.com/vi/${videoId}/sddefault.jpg`,
+              channelName: channelName ?? "Unknown channel",
+              lastPositionSeconds: lastRecordedSecondsRef.current,
+            },
+            { syncCloud: force, persistLocal: true },
+          );
+        }
+        if (!force) return;
         player = await getAttachedLiteYoutubePlayer(root);
         if (!player) {
           ytPlayerRef.current = null;
@@ -311,8 +338,11 @@ export function LiteYouTubeEmbed({
        * the viewer actually made still counts: it goes through buffering first.
        */
       const regressed = lastGood > 5 && currentSeconds + 2 < lastGood;
-      const trustJump =
-        acceptDiscontinuityRef.current || (force && !regressed);
+      const seekSettled =
+        acceptSeek ||
+        (acceptDiscontinuityRef.current &&
+          Date.now() >= postBufferUntilRef.current);
+      const trustJump = seekSettled || (force && !regressed);
 
       const decision = shouldAcceptPlaybackSample(
         lastGood,
@@ -321,14 +351,14 @@ export function LiteYouTubeEmbed({
         trustJump,
         Date.now(),
       );
-      if (!decision.accept && force && regressed && lastGood > 0) {
+      if (!decision.accept && (persistLocal || (force && regressed)) && lastGood > 0) {
         currentSeconds = lastGood;
         pendingJumpRef.current = null;
       } else {
         pendingJumpRef.current = decision.pending;
         if (!decision.accept) return;
       }
-      acceptDiscontinuityRef.current = false;
+      if (decision.accept && seekSettled) acceptDiscontinuityRef.current = false;
 
       const durationRaw = readPlayerDuration(player);
       const durationSeconds =
@@ -355,7 +385,7 @@ export function LiteYouTubeEmbed({
           durationSeconds,
           completed,
         },
-        { syncCloud, deferDisk },
+        { syncCloud, deferDisk, persistLocal },
       );
     },
     [canPersistLibrary, channelName, thumbnailUrl, title, upsertWatchProgress, videoId],
@@ -483,6 +513,15 @@ export function LiteYouTubeEmbed({
         }
         playingRef.current = true;
         userPausedRef.current = false;
+        if (acceptDiscontinuityRef.current) {
+          window.setTimeout(() => {
+            void recordProgressRef.current({
+              force: true,
+              syncCloud: true,
+              acceptSeek: true,
+            });
+          }, 1200);
+        }
         return;
       }
       playingRef.current = false;
@@ -494,6 +533,19 @@ export function LiteYouTubeEmbed({
           force: true,
           syncCloud: true,
         });
+        /**
+         * A scrub pauses before the clock moves. The immediate read is still
+         * the old timestamp; read again once the player has settled.
+         */
+        if (acceptDiscontinuityRef.current) {
+          window.setTimeout(() => {
+            void recordProgressRef.current({
+              force: true,
+              syncCloud: true,
+              acceptSeek: true,
+            });
+          }, 1200);
+        }
       }
     };
 
@@ -616,7 +668,6 @@ export function LiteYouTubeEmbed({
         }
       }
       if (!playingRef.current) return;
-      if (Date.now() < postBufferUntilRef.current) return;
       void recordProgressRef.current(opts);
     };
 
@@ -624,8 +675,12 @@ export function LiteYouTubeEmbed({
       sampleIfSettled();
     }, PROGRESS_SAMPLE_INTERVAL_MS);
 
+    const localInterval = window.setInterval(() => {
+      sampleIfSettled({ persistLocal: true });
+    }, 5_000);
+
     const persistInterval = window.setInterval(() => {
-      sampleIfSettled({ syncCloud: true, deferDisk: true });
+      sampleIfSettled({ syncCloud: true });
     }, SIGNED_IN_CLOUD_SYNC_INTERVAL_MS);
 
     const flush = () => {
@@ -668,6 +723,7 @@ export function LiteYouTubeEmbed({
 
     return () => {
       window.clearInterval(sampleInterval);
+      window.clearInterval(localInterval);
       window.clearInterval(persistInterval);
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", onVisibilityChange);

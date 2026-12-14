@@ -115,11 +115,8 @@ export function mergeSavedChannels(
   return merged;
 }
 
-/** Steady playback should only move the saved playhead about one sample at a time. */
-const STEADY_FORWARD_SLACK_SEC = 3;
+/** A one-second sample can slip a little backward without being a rewind. */
 const STEADY_BACKWARD_SLACK_SEC = 1;
-/** A real seek shows up as two nearby reads, not a single spike. */
-const CONFIRMED_JUMP_SLACK_SEC = 3;
 /** Same-turn double reads (1s sample + 15s flush) must not confirm each other. */
 const CONFIRMED_JUMP_MIN_AGE_MS = 400;
 
@@ -131,13 +128,11 @@ export type PendingPlaybackJump = {
 /**
  * Decide whether a player time read should move saved progress.
  *
- * `getCurrentTime()` can briefly report a position several seconds off (stale
- * value after a seek, or a one-off spike). Taking that read — especially with
- * a monotonic max — makes the next resume or player rebuild jump the video.
- * A discontinuity just after buffering is trusted. Otherwise a jump is stored
- * only after a later read is still at that new position. Playback keeps moving,
- * so that later read may be a few seconds further along; resetting the wait on
- * every sample would leave progress stuck at the previous resume point.
+ * Forward playback is always kept, including a jump of a few seconds between
+ * samples. A large forward jump is kept once a second read is still there, or
+ * immediately after buffering (a scrub). A backward jump is ignored unless
+ * that scrub just happened, so a backgrounded player clock cannot rewind the
+ * saved timestamp to an older resume point.
  */
 export function shouldAcceptPlaybackSample(
   lastSeconds: number,
@@ -150,45 +145,27 @@ export function shouldAcceptPlaybackSample(
     return { accept: true, pending: null };
   }
   const delta = reportedSeconds - lastSeconds;
-  if (
-    delta <= STEADY_FORWARD_SLACK_SEC &&
-    delta >= -STEADY_BACKWARD_SLACK_SEC
-  ) {
+  if (delta >= -STEADY_BACKWARD_SLACK_SEC && delta <= 15) {
     return { accept: true, pending: null };
   }
-
-  const pendingAge = pending != null ? nowMs - pending.atMs : 0;
-  const pendingSettled =
-    pending != null && pendingAge >= CONFIRMED_JUMP_MIN_AGE_MS;
-  const pendingAgrees =
-    pending != null &&
-    pendingSettled &&
-    Math.abs(reportedSeconds - pending.seconds) <= CONFIRMED_JUMP_SLACK_SEC;
-  /**
-   * After a real seek the playhead does not sit still. A later sample that is
-   * still near that jump, or further ahead, is the position to keep. A spike
-   * that falls back is handled by the steady-playback check above.
-   */
-  const pendingHeldForward =
-    pending != null &&
-    pendingSettled &&
-    pending.seconds > lastSeconds &&
-    reportedSeconds >= pending.seconds - STEADY_BACKWARD_SLACK_SEC;
-
-  if (pendingAgrees || pendingHeldForward) {
-    return { accept: true, pending: null };
+  if (delta > 15) {
+    const pendingAge = pending != null ? nowMs - pending.atMs : 0;
+    if (
+      pending != null &&
+      pendingAge >= CONFIRMED_JUMP_MIN_AGE_MS &&
+      reportedSeconds >= pending.seconds - STEADY_BACKWARD_SLACK_SEC
+    ) {
+      return { accept: true, pending: null };
+    }
+    return {
+      accept: false,
+      pending: {
+        seconds: reportedSeconds,
+        atMs: pending?.atMs ?? nowMs,
+      },
+    };
   }
-
-  const sameDirection =
-    pending != null &&
-    Math.sign(pending.seconds - lastSeconds) === Math.sign(delta);
-  return {
-    accept: false,
-    pending: {
-      seconds: reportedSeconds,
-      atMs: sameDirection ? pending.atMs : nowMs,
-    },
-  };
+  return { accept: false, pending: null };
 }
 
 export function deriveResumeSeconds(

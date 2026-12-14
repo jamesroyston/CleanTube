@@ -111,6 +111,12 @@ type WatchProgressUpsertOptions = {
    * Pause, hide, and unmount omit it and write synchronously.
    */
   deferDisk?: boolean;
+  /**
+   * Write the on-device mirror now without a React update or a cloud call.
+   * Used between cloud checkpoints so iOS can kill the app and still resume
+   * at the latest position.
+   */
+  persistLocal?: boolean;
 };
 
 type CloudLibraryContextValue = {
@@ -1069,18 +1075,28 @@ export function CloudLibraryProvider({
           : existing?.durationSeconds;
 
       if (memoryOnly && existing) {
-        if (
+        const unchanged =
           existing.lastPositionSeconds === nextLastPosition &&
           existing.completed === nextCompleted &&
-          (existing.durationSeconds ?? undefined) === (nextDuration ?? undefined)
-        ) {
-          return;
+          (existing.durationSeconds ?? undefined) === (nextDuration ?? undefined);
+        if (!unchanged) {
+          watchProgressLiveRef.current.set(normalized.videoId, {
+            lastPositionSeconds: nextLastPosition,
+            durationSeconds: nextDuration,
+            completed: nextCompleted,
+          });
         }
-        watchProgressLiveRef.current.set(normalized.videoId, {
-          lastPositionSeconds: nextLastPosition,
-          durationSeconds: nextDuration,
-          completed: nextCompleted,
-        });
+        if (options?.persistLocal) {
+          writeLocalWatchProgressNow(user.id, {
+            ...existing,
+            lastPositionSeconds: nextLastPosition,
+            durationSeconds: nextDuration,
+            completed: nextCompleted,
+            everCompleted: nextEverCompleted ? true : existing.everCompleted,
+            lastWatchedAt: normalized.lastWatchedAt,
+            updatedAt: normalized.updatedAt,
+          });
+        }
         return;
       }
 
