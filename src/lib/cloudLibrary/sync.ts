@@ -115,59 +115,6 @@ export function mergeSavedChannels(
   return merged;
 }
 
-/** A one-second sample can slip a little backward without being a rewind. */
-const STEADY_BACKWARD_SLACK_SEC = 1;
-/** Same-turn double reads (1s sample + 15s flush) must not confirm each other. */
-const CONFIRMED_JUMP_MIN_AGE_MS = 400;
-
-export type PendingPlaybackJump = {
-  seconds: number;
-  atMs: number;
-};
-
-/**
- * Decide whether a player time read should move saved progress.
- *
- * Forward playback is always kept, including a jump of a few seconds between
- * samples. A large forward jump is kept once a second read is still there, or
- * immediately after buffering (a scrub). A backward jump is ignored unless
- * that scrub just happened, so a backgrounded player clock cannot rewind the
- * saved timestamp to an older resume point.
- */
-export function shouldAcceptPlaybackSample(
-  lastSeconds: number,
-  reportedSeconds: number,
-  pending: PendingPlaybackJump | null,
-  acceptDiscontinuity: boolean,
-  nowMs: number,
-): { accept: boolean; pending: PendingPlaybackJump | null } {
-  if (acceptDiscontinuity || lastSeconds < 0) {
-    return { accept: true, pending: null };
-  }
-  const delta = reportedSeconds - lastSeconds;
-  if (delta >= -STEADY_BACKWARD_SLACK_SEC && delta <= 15) {
-    return { accept: true, pending: null };
-  }
-  if (delta > 15) {
-    const pendingAge = pending != null ? nowMs - pending.atMs : 0;
-    if (
-      pending != null &&
-      pendingAge >= CONFIRMED_JUMP_MIN_AGE_MS &&
-      reportedSeconds >= pending.seconds - STEADY_BACKWARD_SLACK_SEC
-    ) {
-      return { accept: true, pending: null };
-    }
-    return {
-      accept: false,
-      pending: {
-        seconds: reportedSeconds,
-        atMs: pending?.atMs ?? nowMs,
-      },
-    };
-  }
-  return { accept: false, pending: null };
-}
-
 export function deriveResumeSeconds(
   progress: WatchProgressEntry | undefined,
   watchLaterStartSeconds: number | undefined,

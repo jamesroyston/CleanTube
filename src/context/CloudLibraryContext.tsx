@@ -1055,9 +1055,12 @@ export function CloudLibraryProvider({
           )
         : undefined;
 
-      // Trust the caller's sample. A monotonic max ignored rewinds and kept a
-      // single ahead reading, so the next resume seek skipped the video forward.
-      const nextLastPosition = normalized.lastPositionSeconds;
+      // Keep the furthest position reached. A backgrounded player often reports
+      // the older timestamp the video opened at; that read must not erase a
+      // later watch or a forward seek.
+      const nextLastPosition = existing
+        ? Math.max(existing.lastPositionSeconds, normalized.lastPositionSeconds)
+        : normalized.lastPositionSeconds;
       const nextCompleted =
         normalized.completed === true
           ? true

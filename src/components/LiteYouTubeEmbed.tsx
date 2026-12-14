@@ -10,10 +10,7 @@ import {
 } from "react";
 
 import { useCloudLibrary } from "@/context/CloudLibraryContext";
-import {
-  isNearlyCompleteWatch,
-  shouldAcceptPlaybackSample,
-} from "@/lib/cloudLibrary/sync";
+import { isNearlyCompleteWatch } from "@/lib/cloudLibrary/sync";
 import { useGlobalYoutubeShortcuts } from "@/hooks/useGlobalYoutubeShortcuts";
 import {
   captionsEnabled,
@@ -40,12 +37,6 @@ import "lite-youtube-embed/src/lite-yt-embed.css";
 const PROGRESS_SAMPLE_INTERVAL_MS = 1_000;
 /** Default 15s; see docs/decisions/watch-progress-persistence.md (Hobby may use 30s). */
 const SIGNED_IN_CLOUD_SYNC_INTERVAL_MS = 15_000;
-/**
- * After BUFFERING, `getCurrentTime()` stays on the pre-seek clock for a
- * moment. Sampling in that window stores a bad playhead and makes playback
- * stutter, then skip, when that time is resumed or sought.
- */
-const POST_BUFFER_SAMPLE_DELAY_MS = 1_500;
 /** Swallow lite-youtube's remount autoplay long enough to re-apply a user pause. */
 const REMOUNT_PAUSE_HOLD_MS = 750;
 /**
@@ -164,14 +155,8 @@ export function LiteYouTubeEmbed({
   const ytPlayerRef = useRef<YT.Player | null>(null);
   const playerApiReadyRef = useRef(false);
   const lastRecordedSecondsRef = useRef(-1);
-  /** Jump that still needs a later agreeing read before it is saved. */
-  const pendingJumpRef = useRef<{ seconds: number; atMs: number } | null>(
-    null,
-  );
-  /** Seek / scrub just finished; the next accepted sample may move backward. */
+  /** Seek / scrub just finished; the next read may replace the furthest time. */
   const acceptDiscontinuityRef = useRef(false);
-  /** Ignore playhead reads until this timestamp (ms). */
-  const postBufferUntilRef = useRef(0);
   const playingRef = useRef(false);
   /** User explicitly paused. A player remount must not autoplay over that. */
   const userPausedRef = useRef(false);
@@ -181,8 +166,6 @@ export function LiteYouTubeEmbed({
       syncCloud?: boolean;
       deferDisk?: boolean;
       persistLocal?: boolean;
-      /** The playhead has had time to land after a scrub. */
-      acceptSeek?: boolean;
     }) => Promise<void>
   >(async () => {});
 
@@ -202,9 +185,7 @@ export function LiteYouTubeEmbed({
     playingRef.current = false;
     userPausedRef.current = false;
     lastRecordedSecondsRef.current = -1;
-    pendingJumpRef.current = null;
     acceptDiscontinuityRef.current = false;
-    postBufferUntilRef.current = 0;
     attachFailRef.current = 0;
   }, [videoId]);
 
@@ -278,13 +259,11 @@ export function LiteYouTubeEmbed({
       syncCloud = false,
       deferDisk = false,
       persistLocal = false,
-      acceptSeek = false,
     }: {
       force?: boolean;
       syncCloud?: boolean;
       deferDisk?: boolean;
       persistLocal?: boolean;
-      acceptSeek?: boolean;
     } = {}) => {
       if (!canPersistLibrary) return;
       const root = shellRef.current;
@@ -331,34 +310,23 @@ export function LiteYouTubeEmbed({
         currentTime == null
           ? lastGood
           : Math.max(0, Math.floor(currentTime));
-      /**
-       * Backgrounding on iOS often cues the embed back at the timestamp it
-       * opened with. That read is behind the position just watched. A forced
-       * flush must not replace the newer sample with that older one. A rewind
-       * the viewer actually made still counts: it goes through buffering first.
-       */
-      const regressed = lastGood > 5 && currentSeconds + 2 < lastGood;
-      const seekSettled =
-        acceptSeek ||
-        (acceptDiscontinuityRef.current &&
-          Date.now() >= postBufferUntilRef.current);
-      const trustJump = seekSettled || (force && !regressed);
-
-      const decision = shouldAcceptPlaybackSample(
-        lastGood,
-        currentSeconds,
-        pendingJumpRef.current,
-        trustJump,
-        Date.now(),
-      );
-      if (!decision.accept && (persistLocal || (force && regressed)) && lastGood > 0) {
+      if ((force || currentSeconds === 0) && currentSeconds === 0 && lastGood > 0) {
         currentSeconds = lastGood;
-        pendingJumpRef.current = null;
-      } else {
-        pendingJumpRef.current = decision.pending;
-        if (!decision.accept) return;
       }
-      if (decision.accept && seekSettled) acceptDiscontinuityRef.current = false;
+      /**
+       * Backgrounding cues the embed back at the older timestamp it opened
+       * with. Keep the furthest time already sampled. A scrub sets
+       * `acceptDiscontinuityRef` first, so that new time is allowed through
+       * and the store still keeps the furthest of the two.
+       */
+      if (
+        !acceptDiscontinuityRef.current &&
+        lastGood > 5 &&
+        currentSeconds + 2 < lastGood
+      ) {
+        currentSeconds = lastGood;
+      }
+      acceptDiscontinuityRef.current = false;
 
       const durationRaw = readPlayerDuration(player);
       const durationSeconds =
@@ -368,6 +336,7 @@ export function LiteYouTubeEmbed({
       if (
         !force &&
         !syncCloud &&
+        !persistLocal &&
         Math.abs(currentSeconds - lastRecordedSecondsRef.current) < 1
       ) {
         return;
@@ -488,15 +457,7 @@ export function LiteYouTubeEmbed({
       const state = event.data;
       forceCaptionsOff(player);
       if (state === YT.PlayerState.BUFFERING) {
-        /**
-         * Scrubbing and rebuffering both report BUFFERING. Reading the
-         * playhead in that window, or on the immediate PLAYING edge, lands
-         * while the player is still fetching the new range. That read is
-         * often several seconds off, and acting on it makes playback stutter
-         * or skip.
-         */
         playingRef.current = false;
-        postBufferUntilRef.current = Date.now() + POST_BUFFER_SAMPLE_DELAY_MS;
         acceptDiscontinuityRef.current = true;
         return;
       }
@@ -515,12 +476,8 @@ export function LiteYouTubeEmbed({
         userPausedRef.current = false;
         if (acceptDiscontinuityRef.current) {
           window.setTimeout(() => {
-            void recordProgressRef.current({
-              force: true,
-              syncCloud: true,
-              acceptSeek: true,
-            });
-          }, 1200);
+            void recordProgressRef.current({ force: true, syncCloud: true });
+          }, 1000);
         }
         return;
       }
@@ -533,18 +490,10 @@ export function LiteYouTubeEmbed({
           force: true,
           syncCloud: true,
         });
-        /**
-         * A scrub pauses before the clock moves. The immediate read is still
-         * the old timestamp; read again once the player has settled.
-         */
         if (acceptDiscontinuityRef.current) {
           window.setTimeout(() => {
-            void recordProgressRef.current({
-              force: true,
-              syncCloud: true,
-              acceptSeek: true,
-            });
-          }, 1200);
+            void recordProgressRef.current({ force: true, syncCloud: true });
+          }, 1000);
         }
       }
     };
