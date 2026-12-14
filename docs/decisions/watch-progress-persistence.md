@@ -21,7 +21,7 @@ Progress tracking saves the last real position before a pause, background, or ki
 - On pause, hide, page hide, freeze, stop, and unmount, store the player clock. A read of exactly 0, or a read that snapped back to the timestamp the video opened at, keeps the last real position instead. A clock that moved forward because playback continued is kept, even when it jumped more than 15 seconds.
 - Write that number to the device and the account about every 10 seconds the playhead moves, and on pause, ended, hide, page hide, freeze, and unmount.
 
-The player opens at the saved time. If playback is actually running from the beginning, seek once to that time. Coming back to a backgrounded app seeks once when the clock has snapped back to the opening. Do not seek on ordinary samples. Seeking on a sample, or updating React on every sample, is the stutter.
+The player opens at the saved time. If playback is actually running from the beginning, seek to that time. If the seek never lands and the viewer keeps watching from another point, drop the outstanding resume and save this playback instead — otherwise the old checkpoint freezes forever. Coming back to a backgrounded app seeks once when the clock has snapped back to the opening. Do not seek on ordinary samples. Seeking on a sample, or updating React on every sample, is the stutter.
 
 ## Rationale
 

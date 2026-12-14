@@ -10,6 +10,8 @@
 
 const BIG_JUMP_SECONDS = 15;
 const OPEN_SNAP_TOLERANCE_SECONDS = 3;
+/** Clock is already at the resume point. A seek here only rebuffers. */
+export const RESUME_MATCH_SECONDS = 8;
 
 export type PlaybackSample = {
   seconds: number;
@@ -111,4 +113,44 @@ export function durationForProgress(
   if (duration <= 0) return undefined;
   if (positionSeconds > 0 && duration + 1 < positionSeconds) return undefined;
   return duration;
+}
+
+/**
+ * A resume seek is outstanding. Readings near the opening frame are noise.
+ * Readings that stay elsewhere mean the seek failed and this watch is the
+ * new progress trail.
+ */
+export function shouldIgnoreSampleDuringResume(input: {
+  currentSeconds: number | null;
+  resumeTargetSeconds: number;
+}): boolean {
+  const target = input.resumeTargetSeconds;
+  if (target <= 1) return false;
+  if (input.currentSeconds == null || !Number.isFinite(input.currentSeconds)) {
+    return true;
+  }
+  const seconds = Math.max(0, Math.floor(input.currentSeconds));
+  if (Math.abs(seconds - target) <= RESUME_MATCH_SECONDS) return false;
+  if (seconds < RESUME_MATCH_SECONDS) return true;
+  return false;
+}
+
+/**
+ * Resume never landed and the clock has been watching from somewhere else.
+ * Drop the old checkpoint and follow this playback.
+ */
+export function shouldAbandonFailedResume(input: {
+  currentSeconds: number | null;
+  resumeTargetSeconds: number;
+  watchedAwayMs: number;
+}): boolean {
+  const target = input.resumeTargetSeconds;
+  if (target <= 1) return false;
+  if (input.currentSeconds == null || !Number.isFinite(input.currentSeconds)) {
+    return false;
+  }
+  const seconds = Math.max(0, Math.floor(input.currentSeconds));
+  if (Math.abs(seconds - target) <= RESUME_MATCH_SECONDS) return false;
+  if (seconds < RESUME_MATCH_SECONDS) return false;
+  return input.watchedAwayMs >= 1_500;
 }

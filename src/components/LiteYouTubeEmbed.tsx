@@ -32,6 +32,9 @@ import { registerWatchPlayerStop } from "@/lib/watchPlayerLifecycle";
 import {
   decidePlaybackSample,
   durationForProgress,
+  RESUME_MATCH_SECONDS,
+  shouldAbandonFailedResume,
+  shouldIgnoreSampleDuringResume,
   type PlaybackSample,
 } from "@/lib/watchProgressSample";
 import { MOBILE_LANDSCAPE } from "@/lib/mobileLandscape";
@@ -86,82 +89,101 @@ const LANDSCAPE_FIT_SX = {
 /** Give up on a hung `getYTPlayer()` (iOS after background) and remount. */
 const ATTACH_PLAYER_TIMEOUT_MS = 4_000;
 const ATTACH_REMOUNT_LIMIT = 2;
-/** Clock is already at the resume point. A seek here only rebuffers. */
-const RESUME_MATCH_SECONDS = 8;
-/** Played from the opening this long means the start time did not stick. */
-const RESUME_AT_START_MS = 500;
-/** Keep trying while a paused video is still sitting on the opening frame. */
-const RESUME_SEEK_WINDOW_MS = 30_000;
+/** Clock sitting away from the resume target this long means seek failed. */
+const RESUME_AT_START_MS = 400;
+/** Keep trying while playback is still sitting on the opening frame. */
+const RESUME_SEEK_WINDOW_MS = 12_000;
 
 /**
- * Seek once to `target` if playback is actually running from the opening.
- * A clock that is already at `target`, or that has moved on, is left alone.
+ * Seek to `target` when the player is alive but not at that time.
+ * lite-youtube's onReady `playVideo()` often drops the iframe `start` param.
  * Returns a cancel function.
  */
 function scheduleOpenResume(
   player: YT.Player,
   target: number,
-  onDone: () => void,
+  onDone: (landed: boolean) => void,
 ): () => void {
-  let playingAtStartMs = 0;
+  let awayFromTargetMs = 0;
   let lastTick = Date.now();
   let seekCount = 0;
   const started = Date.now();
+
+  const finish = (landed: boolean) => {
+    window.clearInterval(timer);
+    onDone(landed);
+  };
+
+  const trySeek = () => {
+    if (seekCount >= 4) return;
+    try {
+      player.seekTo(target, true);
+      seekCount += 1;
+    } catch {
+      /* not ready */
+    }
+  };
+
+  // First attempt as soon as the API is attached.
+  trySeek();
+
   const timer = window.setInterval(() => {
     const now = Date.now();
     const dt = now - lastTick;
     lastTick = now;
     if (!isYoutubePlayerAttached(player) || now - started > RESUME_SEEK_WINDOW_MS) {
-      window.clearInterval(timer);
-      onDone();
+      finish(false);
       return;
     }
     const current = readPlayerCurrentTime(player);
     if (current != null && Math.abs(current - target) < RESUME_MATCH_SECONDS) {
-      window.clearInterval(timer);
-      onDone();
+      finish(true);
       return;
     }
     if (current != null && current > target + RESUME_MATCH_SECONDS) {
-      window.clearInterval(timer);
-      onDone();
+      finish(true);
       return;
     }
-    // Two seeks did not move the clock. Follow wherever playback actually is.
-    if (
-      current != null &&
-      current >= RESUME_MATCH_SECONDS &&
-      seekCount >= 2 &&
-      Math.abs(current - target) >= RESUME_MATCH_SECONDS
-    ) {
-      window.clearInterval(timer);
-      onDone();
-      return;
-    }
+
     let state: number | undefined;
     try {
       state = player.getPlayerState();
     } catch {
       state = undefined;
     }
+    const clockReadable = current != null;
+    const notAtTarget =
+      current == null || Math.abs(current - target) >= RESUME_MATCH_SECONDS;
+    const playerAlive =
+      state === YT.PlayerState.PLAYING ||
+      state === YT.PlayerState.PAUSED ||
+      state === YT.PlayerState.BUFFERING ||
+      state === YT.PlayerState.CUED;
+
+    if (clockReadable && notAtTarget) {
+      awayFromTargetMs += dt;
+    } else {
+      awayFromTargetMs = 0;
+    }
+
+    if (playerAlive && notAtTarget && awayFromTargetMs >= RESUME_AT_START_MS) {
+      trySeek();
+      awayFromTargetMs = 0;
+    }
+
+    // Seek never stuck. Let progress tracking follow the real clock.
     if (
       current != null &&
-      current < RESUME_MATCH_SECONDS &&
-      state === YT.PlayerState.PLAYING
+      current >= RESUME_MATCH_SECONDS &&
+      seekCount >= 2 &&
+      Math.abs(current - target) >= RESUME_MATCH_SECONDS
     ) {
-      playingAtStartMs += dt;
-    }
-    if (playingAtStartMs >= RESUME_AT_START_MS && seekCount < 2) {
-      try {
-        player.seekTo(target, true);
-      } catch {
-        /* not ready */
-      }
-      seekCount += 1;
-      playingAtStartMs = 0;
+      finish(false);
     }
   }, 200);
-  return () => window.clearInterval(timer);
+  return () => {
+    window.clearInterval(timer);
+  };
 }
 
 type LiteYouTubeEmbedProps = {
@@ -248,6 +270,11 @@ export function LiteYouTubeEmbed({
   const suppressSeekConfirmRef = useRef(false);
   /** Resume seek hasn't reached the saved time yet. Ignore the opening clock. */
   const resumeArmedRef = useRef(false);
+  /** Desired seek target while resumeArmed. Not written as progress until landed. */
+  const resumeDesiredRef = useRef(0);
+  /** How long the clock has been away from the resume target during this open. */
+  const resumeWatchedAwayMsRef = useRef(0);
+  const resumeAwayTickRef = useRef(0);
   const resumeCancelRef = useRef<(() => void) | null>(null);
   const openStartRef = useRef(0);
   const resumeTargetRef = useRef(0);
@@ -262,7 +289,6 @@ export function LiteYouTubeEmbed({
   >(async () => {});
 
   const start = useCommittedStartSeconds(videoId, startSeconds);
-  openStartRef.current = start ?? 0;
   const resumeTarget =
     startSeconds != null &&
     Number.isFinite(startSeconds) &&
@@ -270,6 +296,11 @@ export function LiteYouTubeEmbed({
       ? Math.floor(startSeconds)
       : 0;
   resumeTargetRef.current = resumeTarget;
+  /**
+   * Background snaps return to wherever playback actually opened. That is 0
+   * until a resume seek lands. Using the desired start here made a failed
+   * resume look like a snap back to the old checkpoint on leave.
+   */
 
   useEffect(() => {
     if (liteYtModuleReady) {
@@ -289,6 +320,10 @@ export function LiteYouTubeEmbed({
     pendingSampleRef.current = null;
     suppressSeekConfirmRef.current = false;
     resumeArmedRef.current = false;
+    resumeDesiredRef.current = 0;
+    resumeWatchedAwayMsRef.current = 0;
+    resumeAwayTickRef.current = 0;
+    openStartRef.current = 0;
     resumeCancelRef.current?.();
     resumeCancelRef.current = null;
     attachFailRef.current = 0;
@@ -421,41 +456,68 @@ export function LiteYouTubeEmbed({
       const currentTime = readPlayerCurrentTime(player);
       const lastGood = lastRecordedSecondsRef.current;
       const resumeArmed = resumeArmedRef.current;
+      const resumeTarget = resumeDesiredRef.current;
+
+      if (resumeArmed && !protectFromSnap) {
+        const now = Date.now();
+        if (resumeAwayTickRef.current > 0) {
+          resumeWatchedAwayMsRef.current += Math.min(
+            2_000,
+            now - resumeAwayTickRef.current,
+          );
+        }
+        resumeAwayTickRef.current = now;
+
+        if (
+          shouldAbandonFailedResume({
+            currentSeconds: currentTime ?? null,
+            resumeTargetSeconds: resumeTarget,
+            watchedAwayMs: resumeWatchedAwayMsRef.current,
+          })
+        ) {
+          /**
+           * Seek never landed and the viewer is watching from another point.
+           * Clear the old checkpoint so this session can save fresh progress.
+           */
+          resumeArmedRef.current = false;
+          resumeDesiredRef.current = 0;
+          resumeWatchedAwayMsRef.current = 0;
+          resumeAwayTickRef.current = 0;
+          openStartRef.current = 0;
+          lastRecordedSecondsRef.current = -1;
+          pendingSampleRef.current = null;
+        } else if (
+          shouldIgnoreSampleDuringResume({
+            currentSeconds: currentTime ?? null,
+            resumeTargetSeconds: resumeTarget,
+          })
+        ) {
+          return;
+        } else if (
+          currentTime != null &&
+          Math.abs(currentTime - resumeTarget) <= RESUME_MATCH_SECONDS
+        ) {
+          resumeArmedRef.current = false;
+          resumeDesiredRef.current = 0;
+          resumeWatchedAwayMsRef.current = 0;
+          resumeAwayTickRef.current = 0;
+          openStartRef.current = Math.floor(resumeTarget);
+          if (lastRecordedSecondsRef.current < resumeTarget) {
+            lastRecordedSecondsRef.current = Math.floor(resumeTarget);
+          }
+        }
+      }
+
       const decision = decidePlaybackSample({
         currentSeconds: currentTime ?? null,
-        lastAcceptedSeconds: lastGood,
+        lastAcceptedSeconds: lastRecordedSecondsRef.current,
         openStartSeconds: openStartRef.current,
-        /**
-         * While a resume seek is outstanding, an opening-frame read must not
-         * confirm itself and replace the saved position.
-         */
-        pending: resumeArmed ? null : pendingSampleRef.current,
+        pending: pendingSampleRef.current,
         lifecycleFlush: protectFromSnap,
       });
 
-      /**
-       * A resume seek has not moved the clock off the opening yet. Ignore that
-       * frame. A position ahead of the saved time is real playback and must
-       * be kept, or the next open stays on the old checkpoint.
-       */
-      if (
-        resumeArmed &&
-        !protectFromSnap &&
-        decision.acceptSeconds != null &&
-        lastGood > decision.acceptSeconds + RESUME_MATCH_SECONDS
-      ) {
-        return;
-      }
-
       pendingSampleRef.current = decision.pending;
       if (decision.acceptSeconds == null) return;
-
-      if (
-        resumeArmed &&
-        Math.abs(decision.acceptSeconds - lastGood) <= RESUME_MATCH_SECONDS
-      ) {
-        resumeArmedRef.current = false;
-      }
 
       const currentSeconds = decision.acceptSeconds;
       const durationSeconds = durationForProgress(
@@ -514,29 +576,52 @@ export function LiteYouTubeEmbed({
   const armResume = useCallback((target: number) => {
     resumeCancelRef.current?.();
     resumeCancelRef.current = null;
+    resumeWatchedAwayMsRef.current = 0;
+    resumeAwayTickRef.current = 0;
     if (target <= 1) {
       resumeArmedRef.current = false;
+      resumeDesiredRef.current = 0;
       return;
     }
+    /**
+     * Do not seed lastRecorded with the desired seek. That froze progress at
+     * the old checkpoint whenever the seek failed and the viewer watched from
+     * the beginning instead.
+     */
+    resumeDesiredRef.current = target;
+    resumeArmedRef.current = true;
     const player = ytPlayerRef.current;
-    if (!isYoutubePlayerAttached(player)) {
-      if (lastRecordedSecondsRef.current < target) {
-        lastRecordedSecondsRef.current = target;
-      }
-      resumeArmedRef.current = true;
-      return;
-    }
+    if (!isYoutubePlayerAttached(player)) return;
     const current = readPlayerCurrentTime(player);
     if (current != null && current > target + RESUME_MATCH_SECONDS) {
       resumeArmedRef.current = false;
+      resumeDesiredRef.current = 0;
       return;
     }
-    if (lastRecordedSecondsRef.current < target) {
-      lastRecordedSecondsRef.current = target;
-    }
-    resumeArmedRef.current = true;
-    resumeCancelRef.current = scheduleOpenResume(player, target, () => {
+    if (
+      current != null &&
+      Math.abs(current - target) <= RESUME_MATCH_SECONDS
+    ) {
       resumeArmedRef.current = false;
+      resumeDesiredRef.current = 0;
+      if (lastRecordedSecondsRef.current < target) {
+        lastRecordedSecondsRef.current = target;
+      }
+      return;
+    }
+    resumeCancelRef.current = scheduleOpenResume(player, target, (landed) => {
+      if (landed) {
+        openStartRef.current = target;
+        if (lastRecordedSecondsRef.current < target) {
+          lastRecordedSecondsRef.current = target;
+        }
+      } else {
+        openStartRef.current = 0;
+      }
+      resumeArmedRef.current = false;
+      resumeDesiredRef.current = 0;
+      resumeWatchedAwayMsRef.current = 0;
+      resumeAwayTickRef.current = 0;
     });
   }, []);
 
@@ -837,6 +922,10 @@ export function LiteYouTubeEmbed({
     return () => {
       resumeCancelRef.current?.();
       resumeCancelRef.current = null;
+      resumeArmedRef.current = false;
+      resumeDesiredRef.current = 0;
+      resumeWatchedAwayMsRef.current = 0;
+      resumeAwayTickRef.current = 0;
     };
   }, [armResume, ready, resumeTarget, playerGeneration]);
 

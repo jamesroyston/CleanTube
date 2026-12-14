@@ -4,6 +4,8 @@ import { describe, it } from "node:test";
 import {
   decidePlaybackSample,
   durationForProgress,
+  shouldAbandonFailedResume,
+  shouldIgnoreSampleDuringResume,
 } from "./watchProgressSample.ts";
 
 describe("decidePlaybackSample", () => {
@@ -153,5 +155,49 @@ describe("durationForProgress", () => {
 
   it("keeps a real duration", () => {
     assert.equal(durationForProgress(600.8, 180), 600);
+  });
+});
+
+describe("resume seek gating", () => {
+  it("ignores the opening frame while a resume seek is outstanding", () => {
+    assert.equal(
+      shouldIgnoreSampleDuringResume({
+        currentSeconds: 2,
+        resumeTargetSeconds: 600,
+      }),
+      true,
+    );
+  });
+
+  it("does not ignore the clock once resume has landed", () => {
+    assert.equal(
+      shouldIgnoreSampleDuringResume({
+        currentSeconds: 602,
+        resumeTargetSeconds: 600,
+      }),
+      false,
+    );
+  });
+
+  it("abandons resume after watching away from the old checkpoint", () => {
+    assert.equal(
+      shouldAbandonFailedResume({
+        currentSeconds: 25,
+        resumeTargetSeconds: 600,
+        watchedAwayMs: 1_500,
+      }),
+      true,
+    );
+  });
+
+  it("keeps trying resume while the clock is still near the start", () => {
+    assert.equal(
+      shouldAbandonFailedResume({
+        currentSeconds: 3,
+        resumeTargetSeconds: 600,
+        watchedAwayMs: 5_000,
+      }),
+      false,
+    );
   });
 });
