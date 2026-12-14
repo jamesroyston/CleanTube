@@ -296,19 +296,25 @@ function WatchSheet({
                 left: 0,
                 right: 0,
                 bottom: 0,
-                top: 0,
+                /**
+                 * Keep the status-bar / Dynamic Island area behind the panel.
+                 * Putting this inset inside the handle made a standalone PWA
+                 * look like a full page with an unusually tall header.
+                 */
+                top: CT_SAFE_TOP,
                 display: "flex",
                 flexDirection: "column",
                 overflow: "hidden",
                 borderTopLeftRadius: 16,
                 borderTopRightRadius: 16,
                 bgcolor: "glass",
+                boxShadow: "0 -8px 32px rgba(0, 0, 0, 0.28)",
               }
             : { display: "contents" }),
           animation: entrance ? `ct-sheet-in 0.42s ${SHEET_EASE}` : "none",
           "@keyframes ct-sheet-in": {
             from: { top: "100%" },
-            to: { top: "0px" },
+            to: { top: CT_SAFE_TOP },
           },
           "@media (prefers-reduced-motion: reduce)": {
             animation: "none",
@@ -334,10 +340,9 @@ function WatchSheet({
             display: "flex",
             alignItems: "center",
             bgcolor: "glass",
-            pt: CT_SAFE_TOP,
             pb: 1,
             px: 0.5,
-            minHeight: `calc(${CT_SAFE_TOP} + 44px)`,
+            minHeight: 44,
             ...(!active ? { display: "none" } : null),
             [MOBILE_LANDSCAPE]: { display: "none" },
           }}
