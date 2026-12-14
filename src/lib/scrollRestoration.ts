@@ -123,21 +123,28 @@ export function applyScrollPosition(
 ): boolean {
   if (!scrollElement) return false;
 
+  const maxScrollTop = Math.max(
+    0,
+    readScrollHeight(scrollElement) - readViewportHeight(scrollElement),
+  );
+  if (maxScrollTop + 16 >= position.scrollTop) {
+    if (scrollElement === window) {
+      window.scrollTo({ top: position.scrollTop, behavior: "instant" });
+    } else {
+      (scrollElement as HTMLElement).scrollTop = position.scrollTop;
+    }
+    return true;
+  }
+
   if (position.videoId) {
     const anchor = document.getElementById(
       `search-video-${position.videoId}`,
     );
-    if (anchor) {
+    if (anchor && anchor.getClientRects().length > 0) {
       anchor.scrollIntoView({ block: "center", behavior: "instant" });
       return true;
     }
-    return false;
   }
 
-  if (scrollElement === window) {
-    window.scrollTo({ top: position.scrollTop, behavior: "instant" });
-  } else {
-    (scrollElement as HTMLElement).scrollTop = position.scrollTop;
-  }
-  return true;
+  return false;
 }
