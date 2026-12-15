@@ -278,7 +278,7 @@ function WatchSheet({
         sx={{
           position: "absolute",
           inset: 0,
-          bgcolor: "rgba(0, 0, 0, 0.4)",
+          bgcolor: "rgba(0, 0, 0, 0.64)",
           ...(!active ? { display: "none" } : null),
           [MOBILE_LANDSCAPE]: { display: "none" },
         }}
@@ -307,7 +307,7 @@ function WatchSheet({
                 overflow: "hidden",
                 borderTopLeftRadius: 16,
                 borderTopRightRadius: 16,
-                bgcolor: "background.paper",
+                bgcolor: "glass",
                 boxShadow: "0 -8px 32px rgba(0, 0, 0, 0.28)",
               }
             : { display: "contents" }),
@@ -339,7 +339,7 @@ function WatchSheet({
             flexShrink: 0,
             display: "flex",
             alignItems: "center",
-            bgcolor: "background.paper",
+            bgcolor: "glass",
             pb: 1,
             px: 0.5,
             minHeight: 44,
